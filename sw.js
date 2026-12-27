@@ -10,8 +10,23 @@ const FILES_CACHE = "whu-eis-files-v47";
 const MAX_CACHED_FILES = 50;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-self.addEventListener("install", () => {
+// [perf-patch] Precache shell so repeat visits are instant even on slow networks
+const PRECACHE_URLS = [
+  "./",
+  "./index.html",
+  "./styles.css?v=58",
+  "./app.js?v=58",
+  "./data/contributors.json?v=58",
+  "./assets/hero-banner.webp",
+];
+
+self.addEventListener("install", (event) => {
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then((cache) =>
+      Promise.all(PRECACHE_URLS.map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => {})))
+    ).catch(() => {})
+  );
 });
 
 self.addEventListener("activate", (event) => {

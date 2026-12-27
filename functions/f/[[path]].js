@@ -120,16 +120,21 @@ export async function onRequest(context) {
   const renderHtml = url.searchParams.get("render") === "1" && (ext === ".html" || ext === ".htm");
   const rangeHeader = request.headers.get("Range");
 
-  // 1. Explicit Cloudflare POP Edge Cache (`caches.default`) for instant <15ms cache hits on full GETs!
-  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !rangeHeader && !url.searchParams.has("probe");
+  // [perf-patch] Cache BOTH full GETs and Range (206) slices at the POP (206 stored as 200 + x-edge-orig-status)
+  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
   const edgeCache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : ""));
+  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : "") + (rangeHeader ? (renderHtml ? "&" : "?") + "range=" + encodeURIComponent(rangeHeader) : ""));
   const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
 
   if (canUseEdgeCache && edgeCache) {
     try {
       const hit = await edgeCache.match(cacheKey);
-      if (hit) return hit;
+      if (hit) {
+        const hitHeaders = new Headers(hit.headers);
+        const origStatus = Number(hitHeaders.get("x-edge-orig-status") || hit.status);
+        hitHeaders.delete("x-edge-orig-status");
+        return new Response(hit.body, { status: origStatus, headers: hitHeaders });
+      }
     } catch {}
   }
 
@@ -265,9 +270,15 @@ export async function onRequest(context) {
     headers: outHeaders,
   });
 
-  if (canUseEdgeCache && !fellBackToMain && edgeCache && response.status === 200) {
+  if (canUseEdgeCache && !fellBackToMain && edgeCache && (response.status === 200 || response.status === 206)) {
     try {
-      context.waitUntil(edgeCache.put(cacheKey, response.clone()));
+      let cacheable = response.clone();
+      if (response.status === 206) {
+        const h = new Headers(response.headers);
+        h.set("x-edge-orig-status", "206");
+        cacheable = new Response(response.clone().body, { status: 200, headers: h });
+      }
+      context.waitUntil(edgeCache.put(cacheKey, cacheable));
     } catch {}
   }
 
