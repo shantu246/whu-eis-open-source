@@ -1,0 +1,19 @@
+{
+  "owner": "shantu246",
+  "repo": "whu-eis-open-source",
+  "branch": "main",
+  "siteHost": "whueis.phoenixlab.cv",
+  "pagesProject": "shantu-eis",
+  "releaseTag": "v1.0-large-files",
+  "upstream": {
+    "owner": "wensikai439",
+    "repo": "whu-eis-open-source",
+    "branch": "main",
+    "siteBranch": "gh-pages"
+  },
+  "rebrand": {
+    "wensikai439": "shantu246",
+    "189324.xyz": "whueis.phoenixlab.cv",
+    "whu-eis-courseware": "shantu-eis"
+  }
+}
