@@ -1176,7 +1176,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=58");
+    const r = await fetch("./data/contributors.json?v=59");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1429,7 +1429,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=58`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=59`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1450,7 +1450,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=58", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=59", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));

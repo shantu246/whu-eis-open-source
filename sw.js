@@ -5,7 +5,7 @@
 // - Cache-First LRU (max 25 files, <=12MB each) for immutable pinned-SHA course files (PDF/DOCX/Images/MD)
 // - Passes HTTP Range (206), dl=1 downloads, probes, Office Online & Giscus straight through
 
-const SHELL_CACHE = "whu-eis-shell-v58";
+const SHELL_CACHE = "whu-eis-shell-v59";
 const FILES_CACHE = "whu-eis-files-v47";
 const MAX_CACHED_FILES = 50;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -14,9 +14,9 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const PRECACHE_URLS = [
   "./",
   "./index.html",
-  "./styles.css?v=58",
-  "./app.js?v=58",
-  "./data/contributors.json?v=58",
+  "./styles.css?v=59",
+  "./app.js?v=59",
+  "./data/contributors.json?v=59",
   "./assets/hero-banner.webp",
 ];
 
