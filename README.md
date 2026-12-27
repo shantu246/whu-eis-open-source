@@ -71,6 +71,8 @@
         <sub><b>麻花</b></sub>
       </a>
     </td>
+  </tr>
+  <tr>
     <td align="center" valign="top" width="128">
       <a href="https://github.com/dandelion096">
         <img src="https://github.com/dandelion096.png?size=128" width="64" height="64" alt="dandelion096" /><br />
@@ -88,6 +90,13 @@
         <img src="https://github.com/Tr623567.png?size=128" width="64" height="64" alt="Tr623567" /><br />
         <sub><b>JOTr</b></sub>
       </a>
+    </td>
+    <td align="center" valign="top" width="128">
+      <a href="https://github.com/shantu246">
+        <img src="https://github.com/shantu246.png?size=128" width="64" height="64" alt="shantu246" /><br />
+        <sub><b>shantu246</b></sub>
+      </a><br />
+      <sub><a href="https://whueis.dotuli.com">网页站点维护者</a></sub>
     </td>
   </tr>
 </table>
