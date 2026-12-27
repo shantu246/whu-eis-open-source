@@ -877,6 +877,33 @@ button:active:not(:disabled),
   border: 2.5px solid var(--border);
   object-fit: cover;
   background: #F4EFFB;
+  display: block;
+}
+
+.author-avatar-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+}
+
+.author-avatar-wrap.is-maintainer .author-avatar {
+  box-shadow: 0 0 0 2.5px #818CF8;
+}
+
+.author-crest-pin {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1E1B4B 0%, #5B21B6 100%);
+  border: 1.8px solid var(--border);
+  box-shadow: 0 1px 4px rgba(30, 27, 75, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .author-avatar-sm {
@@ -1306,6 +1333,10 @@ button:active:not(:disabled),
   box-shadow: 0 0 0 4px #FDE68A;
 }
 
+.profile-avatar-wrap.is-maintainer .profile-avatar {
+  box-shadow: 0 0 0 4px rgba(109, 40, 217, 0.28), 0 0 0 2px #FDE047;
+}
+
 .profile-avatar-hat {
   position: absolute;
   right: -4px;
@@ -1319,6 +1350,21 @@ button:active:not(:disabled),
   align-items: center;
   justify-content: center;
   font-size: 16px;
+}
+
+.profile-avatar-crest {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1E1B4B 0%, #4C1D95 100%);
+  border: 2px solid var(--border);
+  box-shadow: 0 2px 6px rgba(30, 27, 75, 0.35), inset 0 1px 0 rgba(254, 240, 138, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .profile-info {
@@ -1383,6 +1429,48 @@ button:active:not(:disabled),
 .profile-badge--gold {
   background: #FEF3C7;
   color: #78350F;
+}
+
+.profile-badge--maintainer {
+  position: relative;
+  overflow: hidden;
+  gap: 6px;
+  padding: 4px 13px 4px 10px;
+  background: linear-gradient(135deg, #1E1B4B 0%, #3730A3 50%, #6D28D9 100%);
+  color: #FEF9C3;
+  border: 2px solid #241E38;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 10px rgba(76, 29, 149, 0.26), inset 0 1px 0 rgba(254, 240, 138, 0.55);
+}
+
+.profile-badge--maintainer::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -65%;
+  width: 48%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent 0%, rgba(254, 249, 195, 0.38) 50%, transparent 100%);
+  transform: skewX(-24deg);
+  animation: maintainerSheen 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.badge-crest-icon {
+  flex: 0 0 15px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes maintainerSheen {
+  0%, 62% { left: -65%; }
+  100% { left: 135%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-badge--maintainer::after {
+    animation: none;
+    display: none;
+  }
 }
 
 .profile-actions {
@@ -1784,10 +1872,6 @@ a.profile-course-link:hover {
   background: #FFF6E0;
 }
 
-.friends-entry-btn.cnb-entry-btn {
-  background: #E2FBF0;
-}
-
 .friends-entry-btn:hover {
   transform: translateY(-2px);
   background: #FFEAF2;
@@ -1796,10 +1880,6 @@ a.profile-course-link:hover {
 
 .friends-entry-btn.comp-entry-btn:hover {
   background: #FEF0C7;
-}
-
-.friends-entry-btn.cnb-entry-btn:hover {
-  background: #CCF7E5;
 }
 
 .friends-entry-btn:active {

@@ -1768,6 +1768,18 @@
           ]
         }
       ]
+    },
+    {
+      "id": "shantu246",
+      "name": "shantu246",
+      "grade": "2025级",
+      "avatar": "https://github.com/shantu246.png?size=160",
+      "github": "https://github.com/shantu246",
+      "homepage": "https://whueis.dotuli.com",
+      "summary": "网页站点维护者，搭建并维护国内可直连访问的网页站点（whueis.dotuli.com）。",
+      "notes": [],
+      "roleLabel": "网页站点维护者",
+      "homepageLabel": "🌐 访问维护站点 ↗"
     }
   ]
 }
