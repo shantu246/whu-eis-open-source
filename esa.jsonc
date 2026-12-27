@@ -1,5 +1,5 @@
 {
-  "name": "whu-eis-courseware",
+  "name": "shantu-eis",
   "entry": "./esa-edge.js",
   "assets": {
     "directory": "."

@@ -4,7 +4,7 @@
 // - Full parity with Cloudflare Pages Functions (Range 206, ?render=1 sandboxed HTML, ?dl=1 UTF-8 downloads, CORS)
 // - Delegates all static site requests to env.Assets.fetch(request)
 
-const OWNER = "wensikai439";
+const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
 const BRANCH = "main";
 const RELEASE_TAG = "v1.0-large-files";

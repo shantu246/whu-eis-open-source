@@ -29,16 +29,16 @@ self.addEventListener("activate", (event) => {
 function isPinnedCourseFile(url) {
   if (
     (url.origin === self.location.origin ||
-      url.origin === "https://189324.xyz" ||
-      url.origin === "https://www.189324.xyz" ||
-      url.origin === "https://whu-eis-courseware.pages.dev") &&
+      url.origin === "https://whueis.phoenixlab.cv" ||
+      url.origin === "https://www.whueis.phoenixlab.cv" ||
+      url.origin === "https://shantu-eis.pages.dev") &&
     /^\/f\/[0-9a-f]{7,40}\//i.test(url.pathname)
   ) {
     return true;
   }
   if (
     /^(cdn|fastly|gcore|testingcf)\.jsdelivr\.net$/i.test(url.hostname) &&
-    /^\/gh\/wensikai439\/whu-eis-open-source@[0-9a-f]{7,40}\//i.test(url.pathname)
+    /^\/gh\/shantu246\/whu-eis-open-source@[0-9a-f]{7,40}\//i.test(url.pathname)
   ) {
     return true;
   }

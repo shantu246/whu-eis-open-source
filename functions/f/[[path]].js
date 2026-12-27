@@ -5,7 +5,7 @@
 // - Full HTTP 206 Range streaming for large PDFs
 // - Automatic fallback to jsDelivr if raw.githubusercontent.com hiccups
 
-const OWNER = "wensikai439";
+const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
 
 const MIME_BY_EXT = {

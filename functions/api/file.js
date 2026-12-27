@@ -2,9 +2,9 @@
 // Edge-cached proxy for WHU-EIS course files & Release assets
 // - Supports HTTP Range requests (206) for instant PDF.js page-by-page streaming
 // - Sets Content-Disposition: attachment with UTF-8 filename for reliable mobile downloads
-// - Strictly scoped to wensikai439/whu-eis-open-source
+// - Strictly scoped to shantu246/whu-eis-open-source
 
-const OWNER = "wensikai439";
+const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
 const BRANCH = "main";
 const RELEASE_TAG = "v1.0-large-files";
