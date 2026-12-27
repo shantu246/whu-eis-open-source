@@ -40,7 +40,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A
-            SHA=$(node -p 'require("./sync/state.json").mainSha.slice(0,7)' 2>/dev/null || echo unknown)
+            SHA=$(node -p 'const s=require("./sync/state.json");(s.forkMainSha||s.upMainSha||"unknown").slice(0,7)' 2>/dev/null || echo unknown)
             echo "main sha: $SHA"
             git commit -m "chore(sync): auto-sync upstream main ${SHA}"
             git push origin HEAD:gh-pages
