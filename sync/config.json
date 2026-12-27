@@ -4,6 +4,8 @@
   "branch": "main",
   "siteHost": "whueis.phoenixlab.cv",
   "pagesProject": "shantu-eis",
+  "patchRev": 2,
+  "edgeHosts": ["whueis.dotuli.com", "whueis.phoenixlab.cv"],
   "releaseTag": "v1.0-large-files",
   "upstream": {
     "owner": "wensikai439",

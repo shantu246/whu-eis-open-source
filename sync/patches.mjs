@@ -29,8 +29,11 @@ export function applyPatches() {
   if (s0.includes('[perf-patch]')) { console.log('[patch] already applied, skip'); return; }
   let baseVer = '58';
   try { baseVer = (rd('index.html').match(/app\.js\?v=(\d+)/) || [])[1] || baseVer; } catch {}
-  const ver = String(Number(baseVer) + 1); // always serve upstreamVersion+1 so our patched shell busts old SW caches
-  console.log(`[patch] upstream asset version v${baseVer} -> our patched version v${ver}`);
+  let cfg = {};
+  try { cfg = JSON.parse(rd('sync/config.json')); } catch {}
+  const patchRev = Number(cfg.patchRev) || 1;
+  const ver = String(Number(baseVer) + patchRev); // upstreamVersion + our patchRev: bumps whenever our patch set changes
+  console.log(`[patch] upstream asset version v${baseVer} + patchRev ${patchRev} -> v${ver}`);
 
   // P1: preload app.js so browser fetches it in parallel with CSS parsing
   patchFile('index.html', [{
@@ -144,7 +147,7 @@ self.addEventListener("install", (event) => {
     replace: newSwInstall,
   }]);
 
-  // P5: bump asset/cache versions (upstream vN -> vN+1) so returning visitors pick up patched app.js / sw.js
+  // P5: bump asset/cache versions (upstream vN -> vN+patchRev) so returning visitors pick up patched app.js / sw.js
   try {
     let idx = rd('index.html').replace(/\r\n/g, '\n').split(`?v=${baseVer}`).join(`?v=${ver}`);
     wr('index.html', idx);
@@ -154,6 +157,19 @@ self.addEventListener("install", (event) => {
     wr('app.js', app);
     console.log(`[patch] version bump: ?v=${baseVer} -> ?v=${ver}, SHELL_CACHE -> whu-eis-shell-v${ver}`);
   } catch (e) { console.warn('[patch] version bump skipped:', e.message); }
+
+  // P6: make extra custom hosts (e.g. whueis.dotuli.com) first-class edge hosts so /f/ & /api/file stay same-origin
+  const hosts = Array.isArray(cfg.edgeHosts) ? cfg.edgeHosts.filter(h => h && h !== 'whueis.phoenixlab.cv') : [];
+  if (hosts.length) {
+    const findHosts = `const IS_EDGE_HOST =\n  location.hostname === "whueis.phoenixlab.cv" ||`;
+    const extra = hosts.map(h => `\n  location.hostname === "${h}" ||\n  location.hostname.endsWith(".${h}") ||`).join('');
+    patchFile('app.js', [{
+      name: 'IS_EDGE_HOST includes extra custom hosts',
+      marker: 'location.hostname === "' + hosts[0] + '"',
+      find: findHosts,
+      replace: findHosts + extra,
+    }]);
+  }
 }
 
 // allow running directly: node sync/patches.mjs
