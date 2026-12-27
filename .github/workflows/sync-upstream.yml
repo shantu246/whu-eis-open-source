@@ -56,6 +56,8 @@ jobs:
           CF_DEPLOY_HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
         run: |
           if [ -n "$CF_DEPLOY_HOOK" ]; then
+            # Give GitHub/CDN a moment to propagate the new branch head before Cloudflare resolves it.
+            sleep 15
             RESP=$(curl -sS -m 30 -w '\nHTTP_STATUS:%{http_code}' -X POST "$CF_DEPLOY_HOOK" || true)
             echo "deploy hook response:"
             echo "$RESP"
