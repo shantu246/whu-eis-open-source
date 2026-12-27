@@ -145,10 +145,10 @@ input:focus-visible {
 .header-nav {
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 26px;
-  padding: 0 30px;
+  padding: 0 30px 14px;
 }
 .header-nav .nav-pill {
   padding: 4px 0;
@@ -213,7 +213,11 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   z-index: 50;
+  /* 隐藏滚动条：侧栏课程多时仍可滚轮/触控滑动，但不显示默认滚动条 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.sidebar::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .sidebar a { color: #fff; }
 
 .sidebar-head {
@@ -424,6 +428,20 @@ input:focus-visible {
 }
 .sidebar-footer .gh:hover { opacity: 1; }
 .sidebar-footer .gh svg { width: 20px; height: 20px; fill: currentColor; display: block; }
+
+/* 全局隐藏默认滚动条（保留滚动能力），避免任何区域出现粗丑的系统滑块 */
+html, body,
+body * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+body *::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
 
 /* ================= Main Area ================= */
 .main-wrap {
@@ -1272,7 +1290,10 @@ td.num {
   overflow-x: hidden;
   padding: 12px 8px 20px;
   background: #f4f4f4;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.pdf-thumb-strip::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .pdf-thumb-item {
   display: flex;
   flex-direction: column;

@@ -43,7 +43,7 @@ const FOLDER_META = [
   { key: "真题", title: "02-历年真题", icon: "真", cls: "f-blue" },
   { key: "笔记", title: "03-笔记与习题", icon: "笔", cls: "f-butter" },
   { key: "实验", title: "04-实验与代码", icon: "实", cls: "f-mint" },
-  { key: "大包", title: "05-教材大包", icon: "包", cls: "f-purple" },
+  { key: "大包", title: "05-大文件", icon: "包", cls: "f-purple" },
 ];
 
 const DEFAULT_GRADES = ["2026级", "2025级", "2024级", "2023级", "2022级"];
@@ -1514,7 +1514,9 @@ function ensureFullCatalogLoaded() {
     } else if (state.mode === "home") {
       renderHome();
     } else if (state.mode === "guide") {
-      renderGuide();
+      renderGuide("plan");
+    } else if (state.mode === "template") {
+      renderGuide("template");
     } else if (state.mode === "large") {
       renderLargeFiles();
     } else if (state.mode === "competition") {
@@ -1614,10 +1616,12 @@ function updateTopNavActive() {
   const homeBtn = document.getElementById("homeNavBtn");
   const contribBtn = document.getElementById("contributeNavBtn");
   const guideBtn = document.getElementById("openGuideBtn");
+  const templateBtn = document.getElementById("openTemplateBtn");
   const largeBtn = document.getElementById("openLargeBtn");
   if (homeBtn) homeBtn.classList.toggle("active", state.mode === "home");
   if (contribBtn) contribBtn.classList.toggle("active", state.mode === "contribute" || state.mode === "contributor");
   if (guideBtn) guideBtn.classList.toggle("active", state.mode === "guide");
+  if (templateBtn) templateBtn.classList.toggle("active", state.mode === "template");
   if (largeBtn) largeBtn.classList.toggle("active", state.mode === "large");
 }
 
@@ -1863,12 +1867,12 @@ function handleHashRoute() {
       return;
     }
   }
-  if (raw === "#/guide") {
-    state.mode = "guide";
+  if (raw === "#/guide" || raw === "#/template") {
+    state.mode = raw === "#/template" ? "template" : "guide";
     state.activeCourseId = null;
     updateTopNavActive();
     renderSidebar();
-    renderGuide();
+    renderGuide(state.mode === "template" ? "template" : "plan");
     window.scrollTo({ top: 0, behavior: "instant" });
     return;
   }
@@ -1970,7 +1974,7 @@ function renderHome() {
   if (!stage) return;
   const sems = getActiveSemesters();
   if (!sems.length) {
-    stage.innerHTML = `<h1>课程</h1><p class="empty-line">暂无课程数据。</p>`;
+    stage.innerHTML = `<h1>课程</h1><p class="empty-line">暂无</p>`;
     return;
   }
   // Keep the home semester in sync with the left sidebar semester picker
@@ -2049,7 +2053,7 @@ function renderCourseContent(course) {
   if (!area) return;
   const repoSemCode = (course.id || "").startsWith("2026/") ? "" : (course.id.split("/")[0] || "").split("-")[0];
   if (!FULL_CATALOG_READY && repoSemCode && !LOADED_SEMS.has(repoSemCode)) {
-    area.innerHTML = `<p class="empty-line">正在加载目录…</p>`;
+    area.innerHTML = `<p class="empty-line">加载中…</p>`;
     ensureSemesterShard(repoSemCode);
     return;
   }
@@ -2069,7 +2073,7 @@ function renderCourseContent(course) {
     });
     const matched = [...contribItems, ...allItems].filter((it) => `${it.n} ${it.b || ""}`.toLowerCase().includes(kw));
     if (!matched.length) {
-      area.innerHTML = `<p class="empty-line">没有匹配的文件。</p>`;
+      area.innerHTML = `<p class="empty-line">无匹配文件</p>`;
       return;
     }
     const slice = matched.slice(0, state.visibleLimit);
@@ -2196,7 +2200,7 @@ function buildPersonalNotesHtml(course, contribs, rendered = []) {
     )
     .join("");
 
-  const aiBtn = `<button type="button" class="text-btn" data-ai-course="${escapeHtml(course.id)}">复制上传指令</button>`;
+  const aiBtn = `<button type="button" class="text-btn" data-ai-course="${escapeHtml(course.id)}">上传指令</button>`;
 
   let bodyHtml = "";
   if (!filtered.length) {
@@ -2278,7 +2282,7 @@ function bindPersonalNotesEvents(area, course) {
 
   area.querySelectorAll("[data-ai-course]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      copyText(buildAiContributePrompt(btn.dataset.aiCourse), "已复制上传指令，发给你的 AI 即可上传资料并生成个人页");
+      copyText(buildAiContributePrompt(btn.dataset.aiCourse), "已复制");
     });
   });
 
@@ -2333,7 +2337,7 @@ function bindFileRowEvents(container, items) {
   });
   container.querySelectorAll(".act-download").forEach((a) => {
     a.addEventListener("click", () => {
-      showToast("正在通过加速通道开始下载…");
+      showToast("开始下载…");
     });
   });
 }
@@ -2366,7 +2370,7 @@ function renderContribute() {
 
   let studentsHtml = "";
   if (!students.length) {
-    studentsHtml = `<p class="empty-line">还没有贡献者。提交第一份资料，这里就会出现你的名字。</p>`;
+    studentsHtml = `<p class="empty-line">暂无</p>`;
   } else {
     const byGrade = new Map();
     students.forEach((a) => {
@@ -2454,10 +2458,10 @@ function renderContribute() {
   `;
 
   document.getElementById("mainAiCopyBtn").addEventListener("click", () => {
-    copyText(buildAiContributePrompt(), "已复制贡献指令，发给你的 AI 即可提交 PR 并生成个人页");
+    copyText(buildAiContributePrompt(), "已复制");
   });
   const copyTeacherPrompt = () => {
-    copyText(buildAiTeacherPrompt(), "已复制老师入驻指令，发给 AI 即可上传课件并生成学术与招生主页");
+    copyText(buildAiTeacherPrompt(), "已复制");
   };
   document.getElementById("copyQqBtn").addEventListener("click", () => copyText(QQ_GROUP, `已复制群号 ${QQ_GROUP}`));
   document.getElementById("copyQqBtn2").addEventListener("click", () => copyText(QQ_GROUP_2, `已复制群号 ${QQ_GROUP_2}`));
@@ -2491,7 +2495,7 @@ function renderContributorProfile(authorId) {
     stage.innerHTML = `
       <div class="profile-back-row"><a href="#/contribute">← 贡献者</a></div>
       <h1>未找到贡献者</h1>
-      <p class="empty-line">该贡献者可能尚未同步，请稍后刷新或返回贡献者列表。</p>`;
+      <p class="empty-line">暂无此贡献者</p>`;
     return;
   }
 
@@ -2674,7 +2678,7 @@ function renderCompetition(comp) {
 
   const filesHtml = compFiles.length
     ? `<div id="compFileList" class="file-list">${compFiles.map((it, i) => buildFileRowHtml(it, i)).join("")}</div>`
-    : `<p class="empty-line">暂无备赛资料。<button type="button" class="text-btn" id="compAiBtn">复制上传指令</button></p>`;
+    : `<p class="empty-line">暂无</p>`;
 
   stage.innerHTML = `
     <div class="profile-back-row"><a href="#/competitions">← 学科竞赛</a></div>
@@ -2698,13 +2702,6 @@ function renderCompetition(comp) {
 
   if (compFiles.length) {
     bindFileRowEvents(document.getElementById("compFileList"), compFiles);
-  } else {
-    const aiBtn = document.getElementById("compAiBtn");
-    if (aiBtn) {
-      aiBtn.addEventListener("click", () =>
-        copyText(buildAiContributePrompt(`09-学科竞赛/${comp.name}`), "已复制上传指令，发给你的 AI 即可补充本赛事资料")
-      );
-    }
   }
 }
 
@@ -2746,35 +2743,26 @@ function renderFriends() {
   });
 }
 
-function renderGuide() {
+// tab = "plan"（培养方案与指南）| "template"（实验报告模板），对应侧栏两个独立入口
+function renderGuide(tab = "plan") {
   const stage = document.getElementById("mainStage");
   if (!stage) return;
-  const items = CATALOG.guide || [];
-  const groups = new Map();
-  items.forEach((it, idx) => {
-    const g = it.b || "其他";
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push({ it, idx });
-  });
-  const titleOf = { "指南": "指南与方案", "模板": "实验报告模板" };
-  const inner = [...groups.entries()]
-    .map(([g, list], gi) => {
-      const rows = list
-        .map(({ it, idx }) => `<li class="fitem">${buildFileRowHtml(it, idx)}</li>`)
-        .join("");
-      return `
-        <li class="dir">
-          <details data-guide="${gi}" ${gi === 0 ? "open" : ""}>
-            <summary><span class="fn">${escapeHtml(titleOf[g] || g)}</span><span class="cnt">${list.length}</span></summary>
-            <ul>${rows}</ul>
-          </details>
-        </li>`;
-    })
+  const raw = CATALOG.guide || [];
+  let items = [];
+  if (tab === "template") {
+    items = raw.filter((it) => it.b === "模板");
+    items.forEach((it) => { it.b = "实验报告模板"; });
+  } else {
+    items = raw.filter((it) => it.b !== "模板");
+  }
+
+  const rows = items
+    .map((it, idx) => `<li class="fitem">${buildFileRowHtml(it, idx)}</li>`)
     .join("");
 
   stage.innerHTML = `
-    <h1>培养方案与通用模板</h1>
-    <div id="guideList" class="ftree"><ul class="ftree">${inner}</ul></div>
+    <h1>${tab === "template" ? "实验报告模板" : "培养方案"}</h1>
+    <div id="guideList" class="ftree"><ul class="ftree"><li class="dir"><ul>${rows}</ul></li></ul></div>
   `;
   bindFileRowEvents(document.getElementById("guideList"), items);
 }
@@ -2790,7 +2778,7 @@ function renderLargeFiles() {
   });
 
   stage.innerHTML = `
-    <h1>教材包</h1>
+    <h1>大文件</h1>
     <input id="largeFilter" class="search-inline" type="search" placeholder="筛选课程或教材…" />
     <div id="largeList" class="file-list"></div>
   `;
@@ -2801,11 +2789,11 @@ function renderLargeFiles() {
     const el = document.getElementById("largeList");
     if (!el) return;
     if (!FULL_CATALOG_READY) {
-      el.innerHTML = `<p class="empty-line">正在加载大文件列表…</p>`;
+      el.innerHTML = `<p class="empty-line">加载中…</p>`;
       return;
     }
     if (!list.length) {
-      el.innerHTML = `<p class="empty-line">${kw ? "没有找到匹配的大文件。" : "暂无教材包。"}</p>`;
+      el.innerHTML = `<p class="empty-line">${kw ? "无匹配文件" : "暂无"}</p>`;
       return;
     }
     el.innerHTML = list
@@ -2823,7 +2811,7 @@ function renderLargeFiles() {
       )
       .join("");
     el.querySelectorAll(".act-download").forEach((a) => {
-      a.addEventListener("click", () => showToast("正在通过加速通道开始下载…"));
+      a.addEventListener("click", () => showToast("开始下载…"));
     });
   };
 
@@ -2921,7 +2909,7 @@ function handleGlobalSearch(q) {
   if (!matchedCourses.length && !matchedComps.length && !matchedFiles.length) {
     panel.innerHTML = `
       <h1>搜索</h1>
-      <div class="sr-meta-head">“${escapeHtml(kw)}” 无匹配结果</div>`;
+      <p class="empty-line">无匹配结果</p>`;
     return;
   }
 
@@ -2987,10 +2975,11 @@ function handleGlobalSearch(q) {
       } else {
         const fileItem = matchedFiles[Number(btn.dataset.fidx)];
         const isGuide = fileItem.courseId === "00-培养方案与指南";
+        const guideHash = isGuide && fileItem.b === "模板" ? "#/template" : "#/guide";
         const lastSlash = (fileItem.n || "").lastIndexOf("/");
         const subParam = lastSlash > 0 ? `&sub=${encodeURIComponent(fileItem.n.slice(0, lastSlash))}` : "";
         const targetHash = isGuide
-          ? "#/guide"
+          ? guideHash
           : `#/course/${encodeURIComponent(fileItem.courseId)}?folder=${encodeURIComponent(fileItem.b || "课件")}${subParam}`;
         if (canPreview(fileItem)) {
           window._keepViewerOnce = true;
@@ -2998,7 +2987,7 @@ function handleGlobalSearch(q) {
           openViewer(fileItem);
         } else {
           navigateHash(targetHash);
-          showToast("正在通过加速通道开始下载…");
+          showToast("开始下载…");
           window.location.href = getEdgeUrl(fileItem, true);
         }
       }
@@ -3189,8 +3178,7 @@ function renderOfficeEmbed(item, body, altBtn) {
   body.innerHTML = `
     <div class="office-stage">
       <div class="office-loading-overlay" id="officeLoadingMask">
-        <h3>正在通过边缘加速加载在线预览…</h3>
-        <p>首次加载 PPT / Word 约需 1–3 秒，也可直接下载原件本地查看</p>
+        <h3>正在加载…</h3>
         <div class="pdf-progress-wrap"><div class="pdf-progress-bar" style="width:65%;"></div></div>
       </div>
       <iframe id="officeIframe" class="viewer-iframe" src="${escapeHtml(officeSrc)}" title="${escapeHtml(item.n)}"></iframe>
@@ -3209,8 +3197,7 @@ async function loadDocxNative(item, body, altBtn, loadToken) {
   body.classList.remove("iframe-mode");
   body.innerHTML = `
     <div class="viewer-status">
-      <h3>正在极速渲染 Word 文档…</h3>
-      <p>本地引擎直出排版，无需等待第三方服务器</p>
+      <h3>正在加载…</h3>
       <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="docxProgressBar" style="width:24%;"></div></div>
     </div>`;
 
@@ -3370,8 +3357,7 @@ async function openViewer(item, imagePeers = null) {
   if (isHtml) {
     body.innerHTML = `
       <div class="viewer-status">
-        <h3>正在极速加载交互式网页笔记…</h3>
-        <p>首次加载后将自动缓存在本机，二次打开瞬间直出</p>
+        <h3>正在加载…</h3>
         <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="htmlProgressBar" style="width:20%;"></div></div>
       </div>`;
     const fullScreenHttpsUrl = `${getEdgeFileUrl(item)}?render=1`;
@@ -3404,8 +3390,7 @@ async function openViewer(item, imagePeers = null) {
     } else {
       body.innerHTML = `
         <div class="viewer-status">
-          <h3>在线预览加载受阻</h3>
-          <p>可以直接点击右上角「新标签全屏」或下载原文件查看。</p>
+          <h3>无法预览</h3>
           <a class="primary-btn" href="${escapeHtml(dlUrl)}">直接下载原件</a>
         </div>`;
     }
@@ -3427,7 +3412,7 @@ async function openViewer(item, imagePeers = null) {
       mountResilientImage(body, item);
     }
   } else if (item.k === "code") {
-    body.innerHTML = `<div class="viewer-status"><h3>正在加速加载内容…</h3></div>`;
+    body.innerHTML = `<div class="viewer-status"><h3>正在加载…</h3></div>`;
     const buf = await fetchBufferSmart(item, null, false);
     if (openToken !== pdfState.renderToken) return;
     if (buf !== null) {
@@ -3440,8 +3425,7 @@ async function openViewer(item, imagePeers = null) {
     } else {
       body.innerHTML = `
         <div class="viewer-status">
-          <h3>在线预览加载受阻</h3>
-          <p>请直接下载原文件查看。</p>
+          <h3>无法预览</h3>
           <a class="primary-btn" href="${escapeHtml(dlUrl)}">直接下载原件</a>
         </div>`;
     }
@@ -3473,8 +3457,7 @@ async function loadPdfDocument(item) {
 
   body.innerHTML = `
     <div class="viewer-status">
-      <h3>正在极速加载 PDF…</h3>
-      <p id="pdfLoadNote">边缘分片流式加载，支持上下滚动翻页与多页预览</p>
+      <h3>正在加载 PDF…</h3>
       <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="pdfProgressBar"></div></div>
     </div>`;
 
@@ -3489,8 +3472,7 @@ async function loadPdfDocument(item) {
   if (!pdfjsLib) {
     body.innerHTML = `
       <div class="viewer-status">
-        <h3>PDF 引擎加载受阻</h3>
-        <p>请直接下载原件阅读。</p>
+        <h3>无法预览</h3>
         <a class="primary-btn" href="${escapeHtml(getEdgeUrl(item, true))}">下载原件</a>
       </div>`;
     return;
@@ -3610,8 +3592,7 @@ async function loadPdfDocument(item) {
   } else {
     body.innerHTML = `
       <div class="viewer-status">
-        <h3>当前网络加载 PDF 较慢</h3>
-        <p>可以直接点击下方按钮高速下载到本地阅读。</p>
+        <h3>加载较慢</h3>
         <a class="primary-btn" href="${escapeHtml(getEdgeUrl(item, true))}">直接下载 PDF</a>
       </div>`;
   }
@@ -4042,6 +4023,10 @@ function bindGlobalEvents() {
     closeMobileSidebar();
     navigateHash("#/guide");
   });
+  document.getElementById("openTemplateBtn").addEventListener("click", () => {
+    closeMobileSidebar();
+    navigateHash("#/template");
+  });
   document.getElementById("openLargeBtn").addEventListener("click", () => {
     closeMobileSidebar();
     navigateHash("#/large");
@@ -4134,7 +4119,7 @@ function bindGlobalEvents() {
     if (e.target.id === "viewerModal") closeViewer();
   });
   document.getElementById("viewerDownloadBtn").addEventListener("click", () => {
-    showToast("正在通过加速通道开始下载…");
+    showToast("开始下载…");
   });
   document.getElementById("viewerBody").addEventListener("scroll", handleViewerScroll, { passive: true });
   document.getElementById("viewerBody").addEventListener(
