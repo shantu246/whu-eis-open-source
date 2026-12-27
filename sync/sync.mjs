@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { applyPatches } from './patches.mjs';
 
 const ROOT = process.cwd();
 const args = parseArgs(process.argv.slice(2));
@@ -224,6 +225,8 @@ async function main() {
   // 4) rev pins -> fork main commit, then rebrand
   rewriteRev(forkSha7);
   rebrandAll();
+  // 4b) perf/custom patches applied after every mirror (idempotent)
+  applyPatches();
 
   // 5) state
   if (!args.noState) {

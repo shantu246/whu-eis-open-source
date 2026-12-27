@@ -1,0 +1,145 @@
+/**
+ * Performance / customization overlays applied AFTER mirroring upstream gh-pages.
+ * Every patch is a literal string replacement guarded by a marker so it is idempotent
+ * and safely skipped (with a warning) if upstream changes the surrounding code.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const wr = (rel, s) => fs.writeFileSync(path.join(ROOT, rel), s, 'utf8');
+
+function patchFile(rel, patches) {
+  let s;
+  try { s = rd(rel).replace(/\r\n/g, '\n'); } catch { console.warn('[patch] missing file', rel); return; }
+  const orig = s;
+  for (const p of patches) {
+    if (p.marker && s.includes(p.marker)) { console.log('[patch] already applied:', p.name); continue; }
+    if (!s.includes(p.find)) { console.warn('[patch] SKIP (pattern not found, upstream changed?):', p.name, 'in', rel); continue; }
+    s = s.replace(p.find, () => p.replace);
+    console.log('[patch] applied:', p.name);
+  }
+  if (s !== orig) wr(rel, s);
+}
+
+export function applyPatches() {
+  let ver = '58';
+  try { ver = (rd('index.html').match(/app\.js\?v=(\d+)/) || [])[1] || ver; } catch {}
+  console.log('[patch] detected asset version v' + ver);
+
+  // P1: preload app.js so browser fetches it in parallel with CSS parsing
+  patchFile('index.html', [{
+    name: 'preload app.js',
+    marker: 'rel="preload" as="script"',
+    find: `<link rel="stylesheet" href="./styles.css?v=${ver}" />`,
+    replace: `<link rel="stylesheet" href="./styles.css?v=${ver}" />\n  <link rel="preload" as="script" href="./app.js?v=${ver}" />`,
+  }]);
+
+  // P2: do not auto-fetch the 543KB catalog.json while idle; load it on real interaction
+  const oldStep4 = `  // Step 4: Defer full 511KB catalog.json so mobile bandwidth goes 100% to clicked courses & PDFs first
+  setTimeout(() => {
+    const vm = document.getElementById("viewerModal");
+    if (!vm || vm.classList.contains("hidden")) {
+      ensureFullCatalogLoaded();
+    }
+  }, 3800);`;
+  const newStep4 = `  // [perf-patch] Load full catalog.json on demand (search / guide / large / competition), not on idle timer
+  (function bindCatalogOnDemand() {
+    const si = document.getElementById("globalSearch");
+    if (si) {
+      const load = () => { if (!FULL_CATALOG_READY) ensureFullCatalogLoaded(); };
+      si.addEventListener("focus", load, { once: true });
+      si.addEventListener("pointerdown", load, { once: true });
+    }
+  })();`;
+  patchFile('app.js', [{
+    name: 'catalog on demand instead of 3800ms timer',
+    marker: '[perf-patch] Load full catalog.json on demand',
+    find: oldStep4,
+    replace: newStep4,
+  }]);
+
+  // P3: edge-cache Range (206) slices in functions/f as well (wrap 206 as 200 for Cache API)
+  const oldCacheHead = `  // 1. Explicit Cloudflare POP Edge Cache (\`caches.default\`) for instant <15ms cache hits on full GETs!
+  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !rangeHeader && !url.searchParams.has("probe");
+  const edgeCache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : ""));
+  const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
+
+  if (canUseEdgeCache && edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) return hit;
+    } catch {}
+  }`;
+  const newCacheHead = `  // [perf-patch] Cache BOTH full GETs and Range (206) slices at the POP (206 stored as 200 + x-edge-orig-status)
+  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
+  const edgeCache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : "") + (rangeHeader ? (renderHtml ? "&" : "?") + "range=" + encodeURIComponent(rangeHeader) : ""));
+  const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
+
+  if (canUseEdgeCache && edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        const hitHeaders = new Headers(hit.headers);
+        const origStatus = Number(hitHeaders.get("x-edge-orig-status") || hit.status);
+        hitHeaders.delete("x-edge-orig-status");
+        return new Response(hit.body, { status: origStatus, headers: hitHeaders });
+      }
+    } catch {}
+  }`;
+  const oldCacheStore = `  if (canUseEdgeCache && !fellBackToMain && edgeCache && response.status === 200) {
+    try {
+      context.waitUntil(edgeCache.put(cacheKey, response.clone()));
+    } catch {}
+  }`;
+  const newCacheStore = `  if (canUseEdgeCache && !fellBackToMain && edgeCache && (response.status === 200 || response.status === 206)) {
+    try {
+      let cacheable = response.clone();
+      if (response.status === 206) {
+        const h = new Headers(response.headers);
+        h.set("x-edge-orig-status", "206");
+        cacheable = new Response(response.clone().body, { status: 200, headers: h });
+      }
+      context.waitUntil(edgeCache.put(cacheKey, cacheable));
+    } catch {}
+  }`;
+  patchFile('functions/f/[[path]].js', [
+    { name: 'edge-cache range head', marker: '[perf-patch] Cache BOTH full GETs and Range', find: oldCacheHead, replace: newCacheHead },
+    { name: 'edge-cache range store', marker: 'cacheable = new Response(response.clone().body, { status: 200, headers: h })', find: oldCacheStore, replace: newCacheStore },
+  ]);
+
+  // P4: Service Worker precaches the app shell on install (second visits nearly instant)
+  const oldSwInstall = `self.addEventListener("install", () => {
+  self.skipWaiting();
+});`;
+  const newSwInstall = `// [perf-patch] Precache shell so repeat visits are instant even on slow networks
+const PRECACHE_URLS = [
+  "./",
+  "./index.html",
+  "./styles.css?v=${ver}",
+  "./app.js?v=${ver}",
+  "./data/contributors.json?v=${ver}",
+  "./assets/hero-banner.webp",
+];
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then((cache) =>
+      Promise.all(PRECACHE_URLS.map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => {})))
+    ).catch(() => {})
+  );
+});`;
+  patchFile('sw.js', [{
+    name: 'SW precache shell on install',
+    marker: '[perf-patch] Precache shell',
+    find: oldSwInstall,
+    replace: newSwInstall,
+  }]);
+}
+
+// allow running directly: node sync/patches.mjs
+if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('sync/patches.mjs')) applyPatches();
