@@ -220,6 +220,14 @@ button:active:not(:disabled),
   color: #FFFFFF;
 }
 
+.openeis-pill {
+  background: #104492;
+  color: #FFFFFF;
+}
+.openeis-pill:hover {
+  color: #FFFFFF;
+}
+
 .brand-title {
   font-weight: 900;
   font-size: 18px;

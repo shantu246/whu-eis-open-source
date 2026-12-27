@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#02A6F2" />
+  <title>WHU · EIS 开源共创 — 武汉大学电子信息学院课程资料站</title>
+  <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin />
+  <link rel="preconnect" href="https://whueis.phoenixlab.cv" crossorigin />
+  <link rel="preconnect" href="https://shantu-eis.pages.dev" crossorigin />
+  <link rel="preconnect" href="https://cnb.cool" crossorigin />
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+  <link rel="dns-prefetch" href="https://fastly.jsdelivr.net" />
+  <link rel="dns-prefetch" href="https://view.officeapps.live.com" />
+  <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/ptsans-400.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/ptsans-700.woff2" crossorigin />
+  <link rel="stylesheet" href="./styles.css?v=90" />
+</head>
+<body>
+  <!-- 全站顶栏：cardinal 红 -->
+  <header class="site-header">
+    <div class="header-brand">
+      <a href="#/" id="brandHome" class="brand" title="返回课程">
+        <img class="brand-emblem" src="./assets/emblem.png" alt="武汉大学电子信息学院院徽" />
+        <span class="brand-title">OpenE.i.S.</span>
+      </a>
+    </div>
+    <nav class="header-nav" aria-label="站点导航">
+      <a href="#/" id="homeNavBtn" class="nav-pill home-pill">课程</a>
+      <a href="#/competitions" class="nav-pill side-plain">学科竞赛</a>
+      <a href="#/friends" class="nav-pill side-plain">友链</a>
+      <a href="#/contribute" id="contributeNavBtn" class="nav-pill contribute-pill">成为贡献者</a>
+    </nav>
+  </header>
+
+  <!-- 侧栏顶部搜索（白色通栏，与 DiveIntoEIS 一致） -->
+  <div class="side-search">
+    <input id="globalSearch" type="search" placeholder="搜索课程…" autocomplete="off" spellcheck="false" aria-label="搜索" />
+  </div>
+
+  <!-- 左侧课程侧栏 -->
+  <aside id="sidebar" class="sidebar" aria-label="学期与课程导航">
+    <div class="sidebar-head">
+      <label class="section-chip" for="yearSelect">培养方案</label>
+      <select id="yearSelect" class="side-select" aria-label="培养方案年份">
+        <option value="2026">2026级</option>
+        <option value="2025">2025级</option>
+        <option value="2024">2024级</option>
+        <option value="2023">2023级</option>
+      </select>
+    </div>
+
+    <div class="sidebar-head">
+      <label class="section-chip" for="semSelect">学期</label>
+      <select id="semSelect" class="side-select" aria-label="学期"></select>
+    </div>
+
+    <div id="courseNav" class="course-nav"></div>
+
+    <div class="sidebar-footer">
+      <button id="openGuideBtn" type="button" class="quick-mini-btn">培养方案</button>
+      <button id="openLargeBtn" type="button" class="quick-mini-btn">教材包</button>
+      <a class="gh" href="https://github.com/shantu246/whu-eis-open-source" title="GitHub 仓库" aria-label="GitHub 仓库" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+    </div>
+  </aside>
+
+  <!-- 主区：内容 / 搜索结果 -->
+  <div class="main-wrap">
+    <main id="mainStage" class="main-stage"></main>
+    <div id="searchPanel" class="search-panel hidden" aria-live="polite"></div>
+  </div>
+
+  <!-- 文档阅览 -->
+  <div id="viewerModal" class="viewer-modal hidden" role="dialog" aria-modal="true" aria-label="资料在线阅览器">
+    <div class="viewer-shell">
+      <div class="viewer-toolbar">
+        <div class="viewer-title-wrap">
+          <h2 id="viewerTitle" class="viewer-title">文档预览</h2>
+        </div>
+
+        <div id="pdfControls" class="pdf-controls hidden">
+          <button id="pdfPrev" type="button" class="ctrl-btn" title="上一页" aria-label="上一页">‹</button>
+          <span class="page-box">
+            <input id="pdfPageInput" type="number" min="1" value="1" aria-label="页码" />
+            <span>/</span>
+            <span id="pdfTotalPages">1</span>
+          </span>
+          <button id="pdfNext" type="button" class="ctrl-btn" title="下一页" aria-label="下一页">›</button>
+          <button id="pdfZoomOut" type="button" class="ctrl-btn" title="缩小" aria-label="缩小">−</button>
+          <span id="pdfZoomLabel" class="zoom-pill">100%</span>
+          <button id="pdfZoomIn" type="button" class="ctrl-btn" title="放大" aria-label="放大">+</button>
+          <button id="pdfThumbBtn" type="button" class="ctrl-btn" title="展开或收起缩略图">缩略图</button>
+          <button id="pdfModeBtn" type="button" class="ctrl-btn mode-btn active" title="切换滚动或单页模式">滚动</button>
+        </div>
+
+        <div id="imgGalleryControls" class="pdf-controls hidden">
+          <button id="imgPrevBtn" type="button" class="ctrl-btn" title="上一张" aria-label="上一张">‹</button>
+          <span id="imgCounterLabel" class="zoom-pill">1 / 1</span>
+          <button id="imgNextBtn" type="button" class="ctrl-btn" title="下一张" aria-label="下一张">›</button>
+        </div>
+
+        <div class="viewer-actions">
+          <button id="viewerAltBtn" type="button" class="ctrl-btn hidden">Office 预览</button>
+          <a id="viewerDownloadBtn" class="dl-icon-btn" href="#" title="下载原件" aria-label="下载原件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></a>
+          <button id="viewerCloseBtn" type="button" class="close-btn" aria-label="关闭预览">✕</button>
+        </div>
+      </div>
+
+      <div class="viewer-main">
+        <div id="pdfThumbStrip" class="pdf-thumb-strip hidden" aria-label="页面缩略图导航"></div>
+        <div id="viewerBody" class="viewer-body" tabindex="-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js?v=92" defer></script>
+</body>
+</html>
