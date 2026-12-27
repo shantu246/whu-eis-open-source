@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Force full rebuild (even if main sha is unchanged)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,9 +31,10 @@ jobs:
       - name: Sync upstream main + rebuild catalog + sync gh-pages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node sync/sync.mjs --ci
+        run: node sync/sync.mjs --ci ${{ inputs.force && '--force' || '' }}
 
       - name: Commit and push if changed
+        id: commitpush
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "github-actions[bot]"
@@ -38,6 +44,20 @@ jobs:
             echo "main sha: $SHA"
             git commit -m "chore(sync): auto-sync upstream main ${SHA}"
             git push origin HEAD:gh-pages
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No changes"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger Cloudflare Pages deploy hook
+        if: steps.commitpush.outputs.pushed == 'true' || inputs.force == true
+        env:
+          CF_DEPLOY_HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$CF_DEPLOY_HOOK" ]; then
+            curl -fsS -X POST "$CF_DEPLOY_HOOK" > /dev/null
+            echo "Cloudflare Pages deploy hook triggered"
+          else
+            echo "::warning::CF_DEPLOY_HOOK secret is not set; Cloudflare Pages will NOT rebuild. Add it in Settings -> Secrets and variables -> Actions."
           fi
