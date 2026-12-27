@@ -227,12 +227,12 @@ async function main() {
 
   // 5) state
   if (!args.noState) {
-    writeBufIfChanged('sync/state.json', JSON.stringify({
+    writeBufIfChanged('sync/state.json', Buffer.from(JSON.stringify({
       upMainSha: upSha,
       upGhSha,
       forkMainSha: forkSha,
       updatedAt: new Date().toISOString(),
-    }, null, 2) + '\n');
+    }, null, 2) + '\n', 'utf8'));
   }
   console.log(`[sync] done upstream main=${upSha.slice(0, 7)} gh-pages=${upGhSha.slice(0, 7)} fork main=${forkSha7}`);
 }
