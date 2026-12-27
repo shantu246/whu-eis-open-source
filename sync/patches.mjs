@@ -24,16 +24,20 @@ function patchFile(rel, patches) {
 }
 
 export function applyPatches() {
-  let ver = '58';
-  try { ver = (rd('index.html').match(/app\.js\?v=(\d+)/) || [])[1] || ver; } catch {}
-  console.log('[patch] detected asset version v' + ver);
+  let s0 = '';
+  try { s0 = rd('app.js').replace(/\r\n/g, '\n'); } catch {}
+  if (s0.includes('[perf-patch]')) { console.log('[patch] already applied, skip'); return; }
+  let baseVer = '58';
+  try { baseVer = (rd('index.html').match(/app\.js\?v=(\d+)/) || [])[1] || baseVer; } catch {}
+  const ver = String(Number(baseVer) + 1); // always serve upstreamVersion+1 so our patched shell busts old SW caches
+  console.log(`[patch] upstream asset version v${baseVer} -> our patched version v${ver}`);
 
   // P1: preload app.js so browser fetches it in parallel with CSS parsing
   patchFile('index.html', [{
     name: 'preload app.js',
     marker: 'rel="preload" as="script"',
-    find: `<link rel="stylesheet" href="./styles.css?v=${ver}" />`,
-    replace: `<link rel="stylesheet" href="./styles.css?v=${ver}" />\n  <link rel="preload" as="script" href="./app.js?v=${ver}" />`,
+    find: `<link rel="stylesheet" href="./styles.css?v=${baseVer}" />`,
+    replace: `<link rel="stylesheet" href="./styles.css?v=${baseVer}" />\n  <link rel="preload" as="script" href="./app.js?v=${ver}" />`,
   }]);
 
   // P2: do not auto-fetch the 543KB catalog.json while idle; load it on real interaction
@@ -139,6 +143,17 @@ self.addEventListener("install", (event) => {
     find: oldSwInstall,
     replace: newSwInstall,
   }]);
+
+  // P5: bump asset/cache versions (upstream vN -> vN+1) so returning visitors pick up patched app.js / sw.js
+  try {
+    let idx = rd('index.html').replace(/\r\n/g, '\n').split(`?v=${baseVer}`).join(`?v=${ver}`);
+    wr('index.html', idx);
+    let sw = rd('sw.js').replace(/\r\n/g, '\n').split(`whu-eis-shell-v${baseVer}`).join(`whu-eis-shell-v${ver}`);
+    wr('sw.js', sw);
+    let app = rd('app.js').replace(/\r\n/g, '\n').split(`?v=${baseVer}`).join(`?v=${ver}`);
+    wr('app.js', app);
+    console.log(`[patch] version bump: ?v=${baseVer} -> ?v=${ver}, SHELL_CACHE -> whu-eis-shell-v${ver}`);
+  } catch (e) { console.warn('[patch] version bump skipped:', e.message); }
 }
 
 // allow running directly: node sync/patches.mjs
