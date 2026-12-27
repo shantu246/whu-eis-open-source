@@ -56,6 +56,8 @@ jobs:
           CF_DEPLOY_HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
         run: |
           if [ -n "$CF_DEPLOY_HOOK" ]; then
+            # Give GitHub/CDN a moment to propagate the new branch head before Cloudflare resolves it.
+            sleep 20
             curl -fsS -X POST "$CF_DEPLOY_HOOK" > /dev/null
             echo "Cloudflare Pages deploy hook triggered"
           else
