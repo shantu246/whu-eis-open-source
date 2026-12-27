@@ -28,6 +28,8 @@ const EDGE_PROXY_ORIGIN = IS_EDGE_HOST
   ? ""
   : "https://whueis.phoenixlab.cv";
 
+const CNB_REPO = "whu-eis/whu-eis-open-source";
+
 const CURRICULUM_YEARS = {
   "2026": { label: "2026级培养方案（136学分）", ready: true, note: "" },
   "2025": { label: "2025级培养方案", ready: false, note: "当前暂以 2024 级课程目录展示；若 2025 级培养方案有增删或学期变动，欢迎点击「成为贡献者」提交更新！" },
@@ -406,10 +408,12 @@ function buildAiContributePrompt(prefillCourse = "") {
    - 【授课老师姓名】（方便按老师归档）
    - 【课件年份 / 授课年级】（如 2026年 / 2025年，或 2024级上这门课时的课件；不同老师每年可能会小幅更新课件，分年份更清晰）
 5. **若含历年真题**：对于文件名或首页看不出年份的试卷，请向我确认准确四位年份与考试类型（期末 / 期中 / 专项题库 / 考研真题）；
-6. **贡献者署名信息（用于年级分区与致谢墙）**：
+6. **贡献者署名与个人主页信息（合并后会在「贡献者致谢墙」展示头像，并生成你的专属贡献者个人主页）**：
    - 【年级】（如 2026级 / 2025级 / 2024级 / 2023级）
    - 【展示昵称】（公开显示，不想用真名可填网名）
    - 【GitHub 用户名】（用于关联主页与默认头像 \`https://github.com/<username>.png?size=160\`；若我想用本地自定义头像，给我图片路径即可，你帮我压到 200×200~256×256、≤50KB 放到 \`assets/avatars/<GitHub用户名>.jpg\`）
+   - 【给学弟学妹的一句话或一段话（寄语）】（强烈推荐，选填；会展示在你的专属贡献者个人主页置顶卡片中，陪伴并鼓励下一届学弟学妹！）
+   - 【个人主页 / 博客链接】（选填，展示在个人主页顶部按钮中）
    - 【笔记标题或一句话说明】（选填）
 
 ### 第二步：环境自检、轻量拉取、文件清洗与严格归档
@@ -453,6 +457,8 @@ function buildAiContributePrompt(prefillCourse = "") {
        "grade": "<年级，如 2025级>",
        "avatar": "https://github.com/<GitHub用户名>.png?size=160",
        "github": "https://github.com/<GitHub用户名>",
+       "homepage": "<选填：个人博客或个人主页 URL，没有可省略此字段>",
+       "message": "<选填：给学弟学妹的一句话或一段话，展示在个人主页寄语卡片中，没有可省略此字段>",
        "notes": [
          {
            "course": "<学期>/<课程名>",
@@ -468,7 +474,7 @@ function buildAiContributePrompt(prefillCourse = "") {
          }
        ]
      }
-   - 说明：若用了本地自定义头像，\`avatar\` 填 \`"./assets/avatars/<GitHub用户名>.jpg"\`；若本次主要贡献的是公共课件/真题/勘误而非个人笔记，\`notes\` 可填代表文件列表或留空 \`[]\`，合并后网站「贡献者致谢墙」同样会按年级展示我的头像。
+   - 说明：若用了本地自定义头像，\`avatar\` 填 \`"./assets/avatars/<GitHub用户名>.jpg"\`；若本次主要贡献的是公共课件/真题/勘误而非个人笔记，\`notes\` 可填代表文件列表或留空 \`[]\`，合并后网站「贡献者致谢墙」同样会按年级展示我的头像，点击即可进入我的专属贡献者个人主页查看寄语与全部贡献。
 2. **编辑根目录 \`README.md\` 的「## 致谢」表格**（若尚未包含我）：
    - 严格按以下对齐模板追加一个 \`<td>\`（只放头像与昵称，不要加多余换行文字以免拉乱表格高度）：
      <td align="center" valign="top" width="128">
@@ -486,6 +492,73 @@ function buildAiContributePrompt(prefillCourse = "") {
 3. 将创建成功的 PR 链接直接发给我；
    - 若本机未装或未登录 \`gh\`，但已成功 \`git push\` 到我的 Fork，请直接生成一键提 PR 网页链接 \`https://github.com/shantu246/whu-eis-open-source/compare/main...<我的GitHub用户名>:<分支名>?expand=1\` 发给我点一下确认即可；
    - 若我暂未登录 GitHub / 无法推送，请把按上述规范整理好、标清老师与年份的文件夹打包成 zip，并提醒我加入开源共创 QQ 群 \`1075072637\` 发给管理员代传。`;
+}
+
+// Dedicated turnkey prompt for WHU-EIS professors / teachers contributing courseware & showcasing academic/recruitment homepage
+function buildAiTeacherPrompt(prefillCourse = "") {
+  const courseHint = prefillCourse
+    ? `\n   - 若本次共享的正是「${prefillCourse}」的课程资料，请默认定位到该课程目录。`
+    : "";
+  return `请你协助我以「授业老师 / 课题组」身份，将课程课件或教学资料一键整理并提交 Pull Request 到武汉大学电子信息学院本科课程开源资料仓库：https://github.com/shantu246/whu-eis-open-source （默认分支 main）。
+
+网站会在「贡献者致谢墙 → 老师」专属栏中以精致醒目的老师卡片展示我，并自动生成我的专属老师个人页，免费为全院本科生长期展示我的学术主页与课题组招生介绍。请按以下四步一次性协助完成：
+
+### 第一步：一次性向我确认信息（选填项没有也没关系）
+1. **本地教学资料路径**：要分享的新版课件 PPT / PDF、参考习题、实验指导或延伸阅读资料的本地路径；
+2. **所属课程与授课年份**：课程所属学期与课程名（如 \`03-大二上/电子线路-模电\`、\`04-大二下/信号与系统\`），以及本版课件对应的四位授课年份（如 \`2026年\`）；${courseHint}
+3. **老师署名与个人名片**：
+   - 【称呼 / 姓名】（如 \`张XX 老师\` 或 \`张XX\`）
+   - 【职称 / 所属系所】（选填，如 \`教授 · 电子工程系\` / \`副教授 · 通信工程系\`）
+   - 【研究方向关键词】（选填，2~5 个简短标签，如 \`["信号处理", "嵌入式系统", "智能感知"]\`）
+   - 【个人头像】（选填：可提供本地照片路径压至 256×256、≤50KB 放 \`assets/avatars/<老师ID>.jpg\`，或直接填写学院师资页公开头像 / GitHub 头像链接）
+4. **学术主页与课题组招生宣传（重点！网站会免费为老师置顶展示并引流）**：
+   - 【学术 / 招生主页链接（\`homepage\`）】：学院官网教师主页、实验室主页、课题组招生页或 Google Scholar 链接；
+   - 【课题组与招生介绍（\`recruitment\`）】：一段欢迎本科生了解课题组的介绍（例如：研究特色、是否欢迎大二/大三本科生进组科研、大创/学科竞赛指导、毕业设计、推免保研或考研招生方向，以及公开联系邮箱）；
+   - 【给同学们的一句话或一段寄语（\`message\`）】（选填，展示在老师个人主页寄语卡片中）。
+
+### 第二步：轻量拉取与规范归档
+1. **浅克隆稀疏检出（切勿全量下载 8GB 仓库）**：
+   - 使用 \`git clone --depth=1 --filter=blob:none --sparse\` 从 Fork 仓库仅检出目标课程目录及根目录 \`contributors.json\`、\`README.md\`、\`assets/avatars/\`，基于最新 \`main\` 新建分支（如 \`teacher/<老师ID>-<课程简名>\`）。
+2. **文件清洗与按老师+年份归档**：
+   - 课件 PPT / PDF 统一放入：\`<学期>/<课程名>/01-课件讲义/01_本校授课课件/<老师姓名>/<年份>年/\`（如 \`01_本校授课课件/张XX/2026年/\`）；习题/补充讲义放 \`03-笔记与习题/\`，实验指导放 \`04-实验与代码/\`；
+   - 自动清理 \`~$*\`、\`.DS_Store\` 等临时垃圾文件；与仓库已有文件完全重复的自动跳过；
+   - 单文件严控 ≤ 45 MB（如有 > 45 MB 大课件包，请在 PR 正文列出清单，提醒联系维护者或 QQ 群 \`1075072637\` 挂入 Releases 高速分发）。
+
+### 第三步：在 \`contributors.json\` 写入老师专属卡片与招生主页信息
+1. **编辑根目录 \`contributors.json\`**（只新增或更新本条老师记录，**严禁修改或重排其他贡献者条目**）：
+   - 标准老师条目格式（务必包含 \`"role": "teacher"\`）：
+     {
+       "id": "<唯一英文或拼音ID，如 prof-zhangxx 或 GitHub用户名>",
+       "role": "teacher",
+       "name": "<老师姓名，如 张XX 老师>",
+       "title": "<选填：职称与系所，如 教授 · 电子工程系>",
+       "grade": "老师",
+       "avatar": "./assets/avatars/<老师ID>.jpg",
+       "github": "<选填：GitHub主页，没有可留空字符串>",
+       "homepage": "<老师学术主页 / 学院师资页 / 课题组招生页 URL>",
+       "research": ["<研究方向1>", "<研究方向2>"],
+       "recruitment": "<课题组介绍与本科生科研 / 保研 / 考研招生说明与公开联系邮箱>",
+       "message": "<选填：老师给同学们的一句话寄语>",
+       "notes": [
+         {
+           "course": "<学期>/<课程名>",
+           "title": "<如 2026年最新版课程授课课件>",
+           "files": [
+             {
+               "n": "<文件名>",
+               "p": "<相对仓库根目录完整路径，正斜杠>",
+               "k": "<pdf|ppt|doc|xls|code|img|zip|other>",
+               "s": <保留两位小数的MB数字>
+             }
+           ]
+         }
+       ]
+     }
+2. 提交前自检：\`contributors.json\` 语法合法、所有 \`p\` 路径真实存在、\`homepage\` 为合法 \`https://\` 链接、无垃圾文件与隐私泄露。
+
+### 第四步：一键提交 PR（或无 GitHub 便捷兜底）
+1. 优先通过 \`gh pr create --repo shantu246/whu-eis-open-source --base main\` 一键提交 PR，并将 PR 链接发给我；
+2. 若未登录 GitHub，可直接把整理好的课件文件夹 + 包含老师学术主页/招生介绍的 \`teacher-info.json\` 打包成 zip，通过开源共创 QQ 群 \`1075072637\` 或由助教/学生代传，维护者收到后会第一时间上线展示！`;
 }
 
 async function copyText(text, okMsg) {
@@ -537,7 +610,18 @@ function getItemRef(item) {
   return (CATALOG && CATALOG.rev) || (CATALOG && CATALOG.branch) || "main";
 }
 
+function getCnbRawDownloadUrl(item) {
+  if (!item || item.r || !item.p) return null;
+  const branch = (CATALOG && CATALOG.branch) || "main";
+  return `https://cnb.cool/${CNB_REPO}/-/git/raw/${encodeURIComponent(branch)}/${encodePath(item.p)}?download=true`;
+}
+
 function getEdgeUrl(item, forceDownload = false) {
+  // On non-edge static hosts (e.g. GitHub Pages), send regular file downloads directly to Tencent Cloud China Mainland CNB mirror!
+  if (forceDownload && !item.r && !IS_EDGE_HOST) {
+    const cnbUrl = getCnbRawDownloadUrl(item);
+    if (cnbUrl) return cnbUrl;
+  }
   const params = new URLSearchParams();
   if (item.r) {
     params.set("release", extractReleaseAssetName(item.r));
@@ -1036,7 +1120,7 @@ function showToast(msg) {
 }
 
 // Embedded tiny 2.2KB-gzipped curriculum core for 0ms instant first paint (no waiting for 511KB catalog.json!)
-const CORE_CATALOG = {"repo":"shantu246/whu-eis-open-source","branch":"main","releaseTag":"v1.0-large-files","rev":"2967d72","guide":[{"n":"2026版电子信息类培养方案.pdf","b":"指南","k":"pdf","s":2.49,"p":"00-培养方案与指南/2026版电子信息类培养方案.pdf","len":2607496},{"n":"AI试点班生存指南(wweiyi).pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/AI试点班生存指南(wweiyi).pdf"},{"n":"AI试点班课程时间线与知识树(wweiyi).md","b":"指南","k":"code","s":0.02,"p":"00-培养方案与指南/AI试点班课程时间线与知识树(wweiyi).md"},{"n":"电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf"},{"n":"电子信息学院培养方案要点.md","b":"指南","k":"code","s":0,"p":"00-培养方案与指南/电子信息学院培养方案要点.md"},{"n":"实验报告模板.doc","b":"模板","k":"doc","s":0.09,"p":"00-培养方案与指南/通用实验报告模板/实验报告模板.doc"},{"n":"“AI+PPT制作”实验报告模板.doc","b":"模板","k":"doc","s":0.54,"p":"00-培养方案与指南/通用实验报告模板/补充资料/“AI+PPT制作”实验报告模板.doc"},{"n":"实验报告模板20230624.doc","b":"模板","k":"doc","s":0.11,"p":"00-培养方案与指南/通用实验报告模板/补充资料/实验报告模板20230624.doc"},{"n":"武汉大学教学实验报告模板-A4-g.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4-g.doc"},{"n":"武汉大学教学实验报告模板-A4.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4.doc"},{"n":"物理演示实验报告模版.doc","b":"模板","k":"doc","s":1.96,"p":"00-培养方案与指南/通用实验报告模板/补充资料/物理演示实验报告模版.doc"}],"semesters":[{"id":"01-大一上","label":"大一上","short":"大一上","courses":[{"id":"01-大一上/电工电子实验","name":"电工电子实验","cat":"专必","cr":"1.0","fc":8,"lc":0},{"id":"01-大一上/高数B1","name":"高数B1","cat":"公必","cr":"5.0","fc":84,"lc":1},{"id":"01-大一上/线代A","name":"线代A","cat":"公必","cr":"3.0","fc":33,"lc":1},{"id":"01-大一上/C++程序设计","name":"C++程序设计","cat":"公必","cr":"4.0","fc":220,"lc":1},{"id":"01-大一上/大学英语1","name":"大学英语1","cat":"公必","cr":"3.0","fc":8,"lc":0},{"id":"01-大一上/思修","name":"思修","cat":"公必","cr":"2.5","fc":4,"lc":0},{"id":"01-大一上/军理","name":"军理","cat":"公必","cr":"4.0","fc":3,"lc":0},{"id":"01-大一上/国安与四史","name":"国安与四史","cat":"公必","cr":"3.0","fc":2,"lc":0},{"id":"01-大一上/通识与选修","name":"通识与选修","cat":"公选","cr":"6.0","fc":16,"lc":0}]},{"id":"02-大一下","label":"大一下（含暑1）","short":"大一下","courses":[{"id":"02-大一下/数字系统基础-数电","name":"数字系统基础-数电","cat":"专必","cr":"3.5","fc":863,"lc":6},{"id":"02-大一下/暑1-程序设计实践","name":"暑1-程序设计实践","cat":"专必","cr":"2.0","fc":185,"lc":0},{"id":"02-大一下/暑1-工程训练-SmartCar","name":"暑1-工程训练-SmartCar","cat":"专选","cr":"1.0","fc":70,"lc":0},{"id":"02-大一下/算法与数据","name":"算法与数据","cat":"专选","cr":"3.0","fc":25,"lc":0},{"id":"02-大一下/空间科学概论","name":"空间科学概论","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/工程制图与CAD","name":"工程制图与CAD","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/高数B2","name":"高数B2","cat":"公必","cr":"5.0","fc":38,"lc":0},{"id":"02-大一下/大物A上","name":"大物A上","cat":"公必","cr":"4.0","fc":50,"lc":15},{"id":"02-大一下/马原","name":"马原","cat":"公必","cr":"2.5","fc":8,"lc":0},{"id":"02-大一下/史纲","name":"史纲","cat":"公必","cr":"2.5","fc":3,"lc":0},{"id":"02-大一下/大学英语2","name":"大学英语2","cat":"公必","cr":"3.0","fc":5,"lc":0},{"id":"02-大一下/心理健康","name":"心理健康","cat":"公必","cr":"2.0","fc":2,"lc":0},{"id":"02-大一下/自然科学经典导引","name":"自然科学经典导引","cat":"公必","cr":"2.0","fc":0,"lc":0}]},{"id":"03-大二上","label":"大二上","short":"大二上","courses":[{"id":"03-大二上/电子线路-模电","name":"电子线路-模电","cat":"专必","cr":"5.0","fc":335,"lc":4},{"id":"03-大二上/数学物理方法","name":"数学物理方法","cat":"专必","cr":"3.5","fc":223,"lc":7},{"id":"03-大二上/工程随机数学","name":"工程随机数学","cat":"专必","cr":"3.0","fc":223,"lc":4},{"id":"03-大二上/电工电子工程训练","name":"电工电子工程训练","cat":"专必","cr":"2.0","fc":2,"lc":0},{"id":"03-大二上/人工智能导论","name":"人工智能导论","cat":"专必","cr":"2.0","fc":16,"lc":0},{"id":"03-大二上/大物A下","name":"大物A下","cat":"公必","cr":"4.0","fc":272,"lc":4},{"id":"03-大二上/大物实验","name":"大物实验","cat":"公必","cr":"2.0","fc":35,"lc":0},{"id":"03-大二上/毛概","name":"毛概","cat":"公必","cr":"2.5","fc":45,"lc":1},{"id":"03-大二上/思政实践与劳动教育","name":"思政实践与劳动教育","cat":"公必","cr":"4.0","fc":0,"lc":0}]},{"id":"04-大二下","label":"大二下（含暑2）","short":"大二下","courses":[{"id":"04-大二下/信号与系统","name":"信号与系统","cat":"专必","cr":"3.5","fc":347,"lc":6},{"id":"04-大二下/微机原理与接口","name":"微机原理与接口","cat":"专必","cr":"2.5","fc":185,"lc":1},{"id":"04-大二下/电磁场理论","name":"电磁场理论","cat":"专必","cr":"3.0","fc":152,"lc":2},{"id":"04-大二下/高频电子线路","name":"高频电子线路","cat":"专必","cr":"3.0","fc":113,"lc":1},{"id":"04-大二下/传感器技术","name":"传感器技术","cat":"专必","cr":"2.0","fc":55,"lc":0},{"id":"04-大二下/最优化方法","name":"最优化方法","cat":"专必","cr":"2.0","fc":89,"lc":0},{"id":"04-大二下/电波传播","name":"电波传播","cat":"专必","cr":"2.5","fc":0,"lc":0},{"id":"04-大二下/应用光学与精密机械","name":"应用光学与精密机械","cat":"专必","cr":"5.5","fc":3,"lc":0},{"id":"04-大二下/计算机系统","name":"计算机系统","cat":"专必","cr":"3.0","fc":138,"lc":0},{"id":"04-大二下/互联网基础","name":"互联网基础","cat":"专选","cr":"2.0","fc":5,"lc":1},{"id":"04-大二下/暑2-专业选修模块","name":"暑2-专业选修模块","cat":"专选","cr":"2.0","fc":3,"lc":0},{"id":"04-大二下/习概","name":"习概","cat":"公必","cr":"3.0","fc":4,"lc":0}]},{"id":"05-大三上","label":"大三上","short":"大三上","courses":[{"id":"05-大三上/数字信号处理-DSP","name":"数字信号处理-DSP","cat":"专必","cr":"3.0","fc":67,"lc":9},{"id":"05-大三上/通信原理","name":"通信原理","cat":"专必","cr":"3.0","fc":82,"lc":3},{"id":"05-大三上/通信原理实验","name":"通信原理实验","cat":"专必","cr":"1.0","fc":7,"lc":0},{"id":"05-大三上/单片机-微处理器","name":"单片机-微处理器","cat":"专必","cr":"2.5","fc":796,"lc":2},{"id":"05-大三上/信息论基础","name":"信息论基础","cat":"专必","cr":"2.5","fc":31,"lc":1},{"id":"05-大三上/自动控制原理","name":"自动控制原理","cat":"专必","cr":"2.5","fc":10,"lc":0},{"id":"05-大三上/原子物理与量子力学","name":"原子物理与量子力学","cat":"专必","cr":"3.5","fc":5,"lc":0},{"id":"05-大三上/信号与通信实验","name":"信号与通信实验","cat":"专必","cr":"1.0","fc":1,"lc":0},{"id":"05-大三上/微波技术与电动力学","name":"微波技术与电动力学","cat":"专必","cr":"3.5","fc":0,"lc":0},{"id":"05-大三上/波动光学","name":"波动光学","cat":"专必","cr":"2.0","fc":0,"lc":0},{"id":"05-大三上/机器学习与AI实践","name":"机器学习与AI实践","cat":"专必","cr":"3.0","fc":68,"lc":0},{"id":"05-大三上/集成电路设计","name":"集成电路设计","cat":"专选","cr":"4.0","fc":55,"lc":1},{"id":"05-大三上/光通信技术","name":"光通信技术","cat":"专选","cr":"2.5","fc":7,"lc":0},{"id":"05-大三上/光电系统综合设计与训练","name":"光电系统综合设计与训练","cat":"专选","cr":"2.0","fc":19,"lc":0},{"id":"05-大三上/科学计算方法","name":"科学计算方法","cat":"专选","cr":"3.0","fc":72,"lc":1},{"id":"05-大三上/电子系统综合设计","name":"电子系统综合设计","cat":"专选","cr":"2.0","fc":1,"lc":0},{"id":"05-大三上/测控电路与误差理论","name":"测控电路与误差理论","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"06-大三下","label":"大三下（含暑3）","short":"大三下","courses":[{"id":"06-大三下/电信网原理及综合实践","name":"电信网原理及综合实践","cat":"专必","cr":"3.0","fc":23,"lc":1},{"id":"06-大三下/天线原理","name":"天线原理","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/射频电路","name":"射频电路","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/深度学习","name":"深度学习","cat":"专必","cr":"2.0","fc":31,"lc":0},{"id":"06-大三下/光电检测与实验","name":"光电检测与实验","cat":"专必","cr":"4.0","fc":0,"lc":0},{"id":"06-大三下/计算机网络","name":"计算机网络","cat":"专选","cr":"3.0","fc":1,"lc":0},{"id":"06-大三下/无线通信","name":"无线通信","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/数字图像处理","name":"数字图像处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/语音信号处理","name":"语音信号处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/嵌入式系统设计","name":"嵌入式系统设计","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/雷达原理与GNSS","name":"雷达原理与GNSS","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/集成电路综合训练","name":"集成电路综合训练","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/激光与光电子选修","name":"激光与光电子选修","cat":"专选","cr":"2.5","fc":0,"lc":0},{"id":"06-大三下/图像处理与机器视觉","name":"图像处理与机器视觉","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/多核并行编程","name":"多核并行编程","cat":"专选","cr":"3.0","fc":56,"lc":0},{"id":"06-大三下/电子与通信专业实践","name":"电子与通信专业实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/人工智能研究实践","name":"人工智能研究实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/软件构造基础","name":"软件构造基础","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"07-大四上","label":"大四上","short":"大四上","courses":[{"id":"07-大四上/企业实习","name":"企业实习","cat":"专必","cr":"1.0","fc":0,"lc":0},{"id":"07-大四上/科研能力训练实践","name":"科研能力训练实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/电磁环境与仿真","name":"电磁环境与仿真","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"07-大四上/智能系统设计实践","name":"智能系统设计实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/跨学院选修课","name":"跨学院选修课","cat":"专选","cr":"6.0","fc":18,"lc":0}]},{"id":"08-大四下","label":"大四下","short":"大四下","courses":[{"id":"08-大四下/毕业论文（设计）","name":"毕业论文（设计）","cat":"专必","cr":"5.0","fc":0,"lc":0}]}]};
+const CORE_CATALOG = {"repo":"shantu246/whu-eis-open-source","branch":"main","releaseTag":"v1.0-large-files","rev":"ccb3e54","guide":[{"n":"2026版电子信息类培养方案.pdf","b":"指南","k":"pdf","s":2.49,"p":"00-培养方案与指南/2026版电子信息类培养方案.pdf","len":2607496},{"n":"AI试点班生存指南(wweiyi).pdf","b":"指南","k":"pdf","s":0.25,"p":"00-培养方案与指南/AI试点班生存指南(wweiyi).pdf"},{"n":"AI试点班课程时间线与知识树(wweiyi).md","b":"指南","k":"code","s":0.03,"p":"00-培养方案与指南/AI试点班课程时间线与知识树(wweiyi).md"},{"n":"电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf"},{"n":"电子信息学院培养方案要点.md","b":"指南","k":"code","s":0.0,"p":"00-培养方案与指南/电子信息学院培养方案要点.md"},{"n":"实验报告模板.doc","b":"模板","k":"doc","s":0.09,"p":"00-培养方案与指南/通用实验报告模板/实验报告模板.doc"},{"n":"“AI+PPT制作”实验报告模板.doc","b":"模板","k":"doc","s":0.54,"p":"00-培养方案与指南/通用实验报告模板/补充资料/“AI+PPT制作”实验报告模板.doc"},{"n":"实验报告模板20230624.doc","b":"模板","k":"doc","s":0.11,"p":"00-培养方案与指南/通用实验报告模板/补充资料/实验报告模板20230624.doc"},{"n":"武汉大学教学实验报告模板-A4-g.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4-g.doc"},{"n":"武汉大学教学实验报告模板-A4.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4.doc"},{"n":"物理演示实验报告模版.doc","b":"模板","k":"doc","s":1.96,"p":"00-培养方案与指南/通用实验报告模板/补充资料/物理演示实验报告模版.doc"}],"semesters":[{"id":"01-大一上","label":"大一上","short":"大一上","courses":[{"id":"01-大一上/电工电子实验","name":"电工电子实验","cat":"专必","cr":"1.0","fc":8,"lc":0},{"id":"01-大一上/高数B1","name":"高数B1","cat":"公必","cr":"5.0","fc":84,"lc":1},{"id":"01-大一上/线代A","name":"线代A","cat":"公必","cr":"3.0","fc":33,"lc":1},{"id":"01-大一上/C++程序设计","name":"C++程序设计","cat":"公必","cr":"4.0","fc":220,"lc":1},{"id":"01-大一上/大学英语1","name":"大学英语1","cat":"公必","cr":"3.0","fc":8,"lc":0},{"id":"01-大一上/思修","name":"思修","cat":"公必","cr":"2.5","fc":4,"lc":0},{"id":"01-大一上/军理","name":"军理","cat":"公必","cr":"4.0","fc":3,"lc":0},{"id":"01-大一上/国安与四史","name":"国安与四史","cat":"公必","cr":"3.0","fc":2,"lc":0},{"id":"01-大一上/通识与选修","name":"通识与选修","cat":"公选","cr":"6.0","fc":16,"lc":0}]},{"id":"02-大一下","label":"大一下（含暑1）","short":"大一下","courses":[{"id":"02-大一下/数字系统基础-数电","name":"数字系统基础-数电","cat":"专必","cr":"3.5","fc":863,"lc":6},{"id":"02-大一下/暑1-程序设计实践","name":"暑1-程序设计实践","cat":"专必","cr":"2.0","fc":185,"lc":0},{"id":"02-大一下/暑1-工程训练-SmartCar","name":"暑1-工程训练-SmartCar","cat":"专选","cr":"1.0","fc":70,"lc":0},{"id":"02-大一下/算法与数据","name":"算法与数据","cat":"专选","cr":"3.0","fc":25,"lc":0},{"id":"02-大一下/空间科学概论","name":"空间科学概论","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/工程制图与CAD","name":"工程制图与CAD","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/高数B2","name":"高数B2","cat":"公必","cr":"5.0","fc":38,"lc":0},{"id":"02-大一下/大物A上","name":"大物A上","cat":"公必","cr":"4.0","fc":50,"lc":15},{"id":"02-大一下/马原","name":"马原","cat":"公必","cr":"2.5","fc":8,"lc":0},{"id":"02-大一下/史纲","name":"史纲","cat":"公必","cr":"2.5","fc":3,"lc":0},{"id":"02-大一下/大学英语2","name":"大学英语2","cat":"公必","cr":"3.0","fc":5,"lc":0},{"id":"02-大一下/心理健康","name":"心理健康","cat":"公必","cr":"2.0","fc":2,"lc":0},{"id":"02-大一下/自然科学经典导引","name":"自然科学经典导引","cat":"公必","cr":"2.0","fc":0,"lc":0}]},{"id":"03-大二上","label":"大二上","short":"大二上","courses":[{"id":"03-大二上/电子线路-模电","name":"电子线路-模电","cat":"专必","cr":"5.0","fc":337,"lc":4},{"id":"03-大二上/数学物理方法","name":"数学物理方法","cat":"专必","cr":"3.5","fc":223,"lc":7},{"id":"03-大二上/工程随机数学","name":"工程随机数学","cat":"专必","cr":"3.0","fc":223,"lc":4},{"id":"03-大二上/电工电子工程训练","name":"电工电子工程训练","cat":"专必","cr":"2.0","fc":2,"lc":0},{"id":"03-大二上/人工智能导论","name":"人工智能导论","cat":"专必","cr":"2.0","fc":16,"lc":0},{"id":"03-大二上/大物A下","name":"大物A下","cat":"公必","cr":"4.0","fc":272,"lc":4},{"id":"03-大二上/大物实验","name":"大物实验","cat":"公必","cr":"2.0","fc":35,"lc":0},{"id":"03-大二上/毛概","name":"毛概","cat":"公必","cr":"2.5","fc":45,"lc":1},{"id":"03-大二上/思政实践与劳动教育","name":"思政实践与劳动教育","cat":"公必","cr":"4.0","fc":0,"lc":0}]},{"id":"04-大二下","label":"大二下（含暑2）","short":"大二下","courses":[{"id":"04-大二下/信号与系统","name":"信号与系统","cat":"专必","cr":"3.5","fc":347,"lc":6},{"id":"04-大二下/微机原理与接口","name":"微机原理与接口","cat":"专必","cr":"2.5","fc":185,"lc":1},{"id":"04-大二下/电磁场理论","name":"电磁场理论","cat":"专必","cr":"3.0","fc":152,"lc":2},{"id":"04-大二下/高频电子线路","name":"高频电子线路","cat":"专必","cr":"3.0","fc":113,"lc":1},{"id":"04-大二下/传感器技术","name":"传感器技术","cat":"专必","cr":"2.0","fc":55,"lc":0},{"id":"04-大二下/最优化方法","name":"最优化方法","cat":"专必","cr":"2.0","fc":89,"lc":0},{"id":"04-大二下/电波传播","name":"电波传播","cat":"专必","cr":"2.5","fc":0,"lc":0},{"id":"04-大二下/应用光学与精密机械","name":"应用光学与精密机械","cat":"专必","cr":"5.5","fc":3,"lc":0},{"id":"04-大二下/计算机系统","name":"计算机系统","cat":"专必","cr":"3.0","fc":138,"lc":0},{"id":"04-大二下/互联网基础","name":"互联网基础","cat":"专选","cr":"2.0","fc":5,"lc":1},{"id":"04-大二下/暑2-专业选修模块","name":"暑2-专业选修模块","cat":"专选","cr":"2.0","fc":3,"lc":0},{"id":"04-大二下/习概","name":"习概","cat":"公必","cr":"3.0","fc":4,"lc":0}]},{"id":"05-大三上","label":"大三上","short":"大三上","courses":[{"id":"05-大三上/数字信号处理-DSP","name":"数字信号处理-DSP","cat":"专必","cr":"3.0","fc":67,"lc":9},{"id":"05-大三上/通信原理","name":"通信原理","cat":"专必","cr":"3.0","fc":82,"lc":3},{"id":"05-大三上/通信原理实验","name":"通信原理实验","cat":"专必","cr":"1.0","fc":7,"lc":0},{"id":"05-大三上/单片机-微处理器","name":"单片机-微处理器","cat":"专必","cr":"2.5","fc":796,"lc":2},{"id":"05-大三上/信息论基础","name":"信息论基础","cat":"专必","cr":"2.5","fc":31,"lc":1},{"id":"05-大三上/自动控制原理","name":"自动控制原理","cat":"专必","cr":"2.5","fc":10,"lc":0},{"id":"05-大三上/原子物理与量子力学","name":"原子物理与量子力学","cat":"专必","cr":"3.5","fc":5,"lc":0},{"id":"05-大三上/信号与通信实验","name":"信号与通信实验","cat":"专必","cr":"1.0","fc":1,"lc":0},{"id":"05-大三上/微波技术与电动力学","name":"微波技术与电动力学","cat":"专必","cr":"3.5","fc":0,"lc":0},{"id":"05-大三上/波动光学","name":"波动光学","cat":"专必","cr":"2.0","fc":0,"lc":0},{"id":"05-大三上/机器学习与AI实践","name":"机器学习与AI实践","cat":"专必","cr":"3.0","fc":68,"lc":0},{"id":"05-大三上/集成电路设计","name":"集成电路设计","cat":"专选","cr":"4.0","fc":55,"lc":1},{"id":"05-大三上/光通信技术","name":"光通信技术","cat":"专选","cr":"2.5","fc":7,"lc":0},{"id":"05-大三上/光电系统综合设计与训练","name":"光电系统综合设计与训练","cat":"专选","cr":"2.0","fc":19,"lc":0},{"id":"05-大三上/科学计算方法","name":"科学计算方法","cat":"专选","cr":"3.0","fc":72,"lc":1},{"id":"05-大三上/电子系统综合设计","name":"电子系统综合设计","cat":"专选","cr":"2.0","fc":1,"lc":0},{"id":"05-大三上/测控电路与误差理论","name":"测控电路与误差理论","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"06-大三下","label":"大三下（含暑3）","short":"大三下","courses":[{"id":"06-大三下/电信网原理及综合实践","name":"电信网原理及综合实践","cat":"专必","cr":"3.0","fc":23,"lc":1},{"id":"06-大三下/天线原理","name":"天线原理","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/射频电路","name":"射频电路","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/深度学习","name":"深度学习","cat":"专必","cr":"2.0","fc":31,"lc":0},{"id":"06-大三下/光电检测与实验","name":"光电检测与实验","cat":"专必","cr":"4.0","fc":0,"lc":0},{"id":"06-大三下/计算机网络","name":"计算机网络","cat":"专选","cr":"3.0","fc":1,"lc":0},{"id":"06-大三下/无线通信","name":"无线通信","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/数字图像处理","name":"数字图像处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/语音信号处理","name":"语音信号处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/嵌入式系统设计","name":"嵌入式系统设计","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/雷达原理与GNSS","name":"雷达原理与GNSS","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/集成电路综合训练","name":"集成电路综合训练","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/激光与光电子选修","name":"激光与光电子选修","cat":"专选","cr":"2.5","fc":0,"lc":0},{"id":"06-大三下/图像处理与机器视觉","name":"图像处理与机器视觉","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/多核并行编程","name":"多核并行编程","cat":"专选","cr":"3.0","fc":56,"lc":0},{"id":"06-大三下/电子与通信专业实践","name":"电子与通信专业实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/人工智能研究实践","name":"人工智能研究实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/软件构造基础","name":"软件构造基础","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"07-大四上","label":"大四上","short":"大四上","courses":[{"id":"07-大四上/企业实习","name":"企业实习","cat":"专必","cr":"1.0","fc":0,"lc":0},{"id":"07-大四上/科研能力训练实践","name":"科研能力训练实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/电磁环境与仿真","name":"电磁环境与仿真","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"07-大四上/智能系统设计实践","name":"智能系统设计实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/跨学院选修课","name":"跨学院选修课","cat":"专选","cr":"6.0","fc":18,"lc":0}]},{"id":"08-大四下","label":"大四下","short":"大四下","courses":[{"id":"08-大四下/毕业论文（设计）","name":"毕业论文（设计）","cat":"专必","cr":"5.0","fc":0,"lc":0}]}]};
 
 // Global State
 let CATALOG = null;
@@ -1092,7 +1176,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=60");
+    const r = await fetch("./data/contributors.json?v=58");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1141,7 +1225,7 @@ function refreshLiveContributorsInBackground() {
         });
         CONTRIBUTORS = data.contributors;
         indexContributorFiles();
-        if (state.mode === "contribute" || (state.mode === "course" && state.activeFolder === "笔记")) {
+        if (state.mode === "contribute" || state.mode === "contributor" || (state.mode === "course" && state.activeFolder === "笔记")) {
           handleHashRoute();
         }
       }
@@ -1345,7 +1429,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=60`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=58`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1366,7 +1450,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=60", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=58", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1485,7 +1569,7 @@ function updateTopNavActive() {
   const guideBtn = document.getElementById("openGuideBtn");
   const largeBtn = document.getElementById("openLargeBtn");
   if (homeBtn) homeBtn.classList.toggle("active", state.mode === "home");
-  if (contribBtn) contribBtn.classList.toggle("active", state.mode === "contribute");
+  if (contribBtn) contribBtn.classList.toggle("active", state.mode === "contribute" || state.mode === "contributor");
   if (guideBtn) guideBtn.classList.toggle("active", state.mode === "guide");
   if (largeBtn) largeBtn.classList.toggle("active", state.mode === "large");
 }
@@ -1543,6 +1627,16 @@ function handleHashRoute() {
     updateTopNavActive();
     renderSidebar();
     renderContribute();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return;
+  }
+  if (raw.startsWith("#/contributor/")) {
+    const aid = decodeURIComponent(raw.slice("#/contributor/".length).split("?")[0]);
+    state.mode = "contributor";
+    state.activeCourseId = null;
+    updateTopNavActive();
+    renderSidebar();
+    renderContributorProfile(aid);
     window.scrollTo({ top: 0, behavior: "instant" });
     return;
   }
@@ -1744,13 +1838,14 @@ function renderHome() {
     <section class="bento-card home-hero">
       <div class="hero-copy">
         <h1>WHU · EIS 开源共创</h1>
-        <p>武汉大学电子信息学院本科课程共享资料站，依据培养方案覆盖大一至大四完整课程，支持全站秒搜、PDF 在线逐页阅览、高速下载以及按课程评价与讨论。</p>
+        <p>武汉大学电子信息学院本科课程共享资料站，依据培养方案覆盖大一至大四完整课程，支持全站秒搜、PDF 在线逐页阅览、高速下载以及按课程评价与讨论。这样开放共享的举动在院里前所未有，我们也真诚希望，当大家学有余力时，能把新版老师的课件 PPT、课堂笔记与复习题通过右上角「成为贡献者」接力分享出来，延续这份正向循环去帮助下一届学弟学妹，薪火相传，生生不息。</p>
         <div class="notice-pill">
           如有部分资料的作者可以联系到，我们将及时补充署名；若原作者不希望公开收录，请随时通过 GitHub Issue 或 QQ 群 1075072637 联系移除。
         </div>
         <div class="hero-actions">
           <a href="#/friends" id="homeFriendsBtn" class="friends-entry-btn">🔗 友情链接</a>
           <a href="#/competitions" id="homeCompJumpBtn" class="friends-entry-btn comp-entry-btn">🏆 学科竞赛</a>
+          <a href="https://cnb.cool/whu-eis/whu-eis-open-source" id="homeCnbMirrorBtn" class="friends-entry-btn cnb-entry-btn" target="_blank" rel="noopener">🚀 国内直连源</a>
         </div>
       </div>
       <div class="hero-visual">
@@ -2161,7 +2256,10 @@ function buildPersonalNotesHtml(course, contribs) {
                 <span class="author-title">${escapeHtml(a.name)} 的笔记</span>
                 <span class="author-grade-tag">${escapeHtml(a.grade)}</span>
               </div>
-              <a class="crumb-btn" href="${escapeHtml(a.github)}" target="_blank" rel="noopener">GitHub 主页</a>
+              <div class="author-head-links">
+                <a class="crumb-btn" href="#/contributor/${escapeHtml(encodeURIComponent(a.id))}">个人主页</a>
+                ${a.github ? `<a class="crumb-btn" href="${escapeHtml(a.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}
+              </div>
             </div>
             <div class="file-list">${rows.join("")}</div>
           </div>`;
@@ -2306,37 +2404,40 @@ function buildFileRowHtml(it, idx, overrideTitle = null) {
     </div>`;
 }
 
-// ================= Contribute, Guide & Large Files Views =================
+// ================= Contribute, Contributor Profile, Guide & Large Files Views =================
 function renderContribute() {
   const stage = document.getElementById("mainStage");
 
-  // Build grade-grouped Contributors Wall from live contributors.json
-  let wallHtml = "";
-  if (!CONTRIBUTORS.length) {
-    wallHtml = `
+  const students = CONTRIBUTORS.filter((a) => a.role !== "teacher");
+  const teachers = CONTRIBUTORS.filter((a) => a.role === "teacher");
+
+  // Build grade-grouped Student Contributors Wall from live contributors.json
+  let studentWallHtml = "";
+  if (!students.length) {
+    studentWallHtml = `
       <div class="empty-box">
         <h3>虚位以待，欢迎成为首批贡献者</h3>
-        <p>提交资料或认领署名后，你的头像将按年级展示在这里和对应课程的个人笔记区。</p>
+        <p>提交资料或认领署名后，你的头像将按年级展示在这里，点击即可进入专属贡献者个人页。</p>
       </div>`;
   } else {
     const byGrade = new Map();
-    CONTRIBUTORS.forEach((a) => {
+    students.forEach((a) => {
       const g = a.grade || "往届";
       if (!byGrade.has(g)) byGrade.set(g, []);
       byGrade.get(g).push(a);
     });
-    wallHtml = [...byGrade.entries()]
+    studentWallHtml = [...byGrade.entries()]
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([grade, list]) => {
         const cards = list
           .map((a) => {
-            const firstCourse = (a.notes && a.notes[0]) ? a.notes[0].course : null;
             const avatar = resolveAvatarUrl(a.avatar, a.id);
+            const hasMsg = Boolean(a.message && a.message.trim());
             return `
-              <button type="button" class="author-chip" data-wall-course="${escapeHtml(firstCourse || "")}" data-wall-author="${escapeHtml(a.id)}" data-wall-gh="${escapeHtml(a.github || `https://github.com/${a.id}`)}">
+              <button type="button" class="author-chip" data-wall-author="${escapeHtml(a.id)}" title="查看 ${escapeHtml(a.name || a.id)} 的个人贡献主页">
                 <img class="author-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" />
                 <span class="author-nick">${escapeHtml(a.name || a.id)}</span>
-                <span class="author-grade-tag">${escapeHtml(grade)}</span>
+                <span class="author-grade-tag">${escapeHtml(grade)}${hasMsg ? " 💌" : ""}</span>
               </button>`;
           })
           .join("");
@@ -2348,6 +2449,43 @@ function renderContribute() {
       })
       .join("");
   }
+
+  // Dedicated bottom "老师" section with distinct, adorable honey-sakura cards
+  const teacherCardsHtml = teachers.length
+    ? teachers
+        .map((t) => {
+          const avatar = resolveAvatarUrl(t.avatar, t.id);
+          const subText = t.title || (Array.isArray(t.research) && t.research.length ? t.research.slice(0, 2).join(" · ") : "特邀授业老师");
+          return `
+            <button type="button" class="teacher-chip" data-wall-author="${escapeHtml(t.id)}" title="查看 ${escapeHtml(t.name || t.id)} 的学术与招生主页">
+              <span class="teacher-chip-avatar-wrap">
+                <img class="teacher-chip-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(t.name || t.id)}" loading="lazy" />
+                <span class="teacher-chip-hat" aria-hidden="true">🎓</span>
+              </span>
+              <span class="teacher-chip-body">
+                <span class="teacher-chip-name">${escapeHtml(t.name || t.id)}</span>
+                <span class="teacher-chip-sub">${escapeHtml(subText)}</span>
+                <span class="teacher-chip-cta">${t.homepage ? "学术与招生主页 →" : "查看共享资料 →"}</span>
+              </span>
+            </button>`;
+        })
+        .join("")
+    : `
+      <button type="button" id="teacherInviteCard" class="teacher-chip teacher-invite-chip" title="点击切换至老师入驻 AI 指令并复制">
+        <span class="teacher-chip-avatar-wrap teacher-invite-icon" aria-hidden="true">🎓</span>
+        <span class="teacher-chip-body">
+          <span class="teacher-chip-name">欢迎任课老师入驻</span>
+          <span class="teacher-chip-sub">共享新版课件 · 免费展示学术主页与课题组招生</span>
+          <span class="teacher-chip-cta">点此获取老师专属入驻指令 →</span>
+        </span>
+      </button>`;
+
+  const wallHtml = `
+    ${studentWallHtml}
+    <div class="grade-wall-group teacher-wall-group">
+      <span class="teacher-wall-title">🎓 老师</span>
+      <div class="teacher-wall-grid">${teacherCardsHtml}</div>
+    </div>`;
 
   stage.innerHTML = `
     <section class="bento-card course-hero">
@@ -2370,19 +2508,23 @@ function renderContribute() {
           <h3>同步最新培养方案变动</h3>
         </div>
         <div class="contrib-step">
-          <span class="cat-label cat-公必">03 · 认领署名</span>
-          <h3>联系原作者补充署名</h3>
+          <span class="cat-label cat-公必">03 · 老师入驻</span>
+          <h3>共享课件与展示招生主页</h3>
         </div>
       </div>
 
-      <div class="qq-card">
+      <div class="qq-card" id="contribAiBox">
         <div class="qq-left">
           <h3>💬 加入交流与资料群</h3>
           <div class="qq-row">
             <button type="button" id="copyQqBtn" class="qq-num-pill" title="点击复制开源共创 QQ 群号">共创群：${QQ_GROUP} 📋</button>
             <button type="button" id="copyQqBtn2" class="qq-num-pill qq-pill-alt" title="点击复制往年资料 QQ 群号">资料群：${QQ_GROUP_2} 📋</button>
           </div>
-          <p class="ai-explain">想一键上传资料？点下方按钮复制指令发给你的 AI，自动帮你上传资料到仓库、署上头像和年级：</p>
+          <div class="ai-role-tabs" role="tablist" aria-label="选择贡献者身份">
+            <button type="button" class="ai-role-tab active" data-ai-role="student" role="tab" aria-selected="true">🎒 学生贡献</button>
+            <button type="button" class="ai-role-tab ai-role-tab--teacher" data-ai-role="teacher" role="tab" aria-selected="false">🎓 老师入驻</button>
+          </div>
+          <p class="ai-explain" id="aiRoleExplain">想一键上传课件、真题或笔记？点下方复制指令发给你的 AI，自动整理提 PR，还会生成带寄语的专属贡献者个人页：</p>
           <div class="contrib-actions">
             <button type="button" id="mainAiCopyBtn" class="ai-prompt-btn">🤖 发给你的 AI</button>
             <a class="secondary-btn" href="https://github.com/${CATALOG.repo}/issues/new" target="_blank" rel="noopener">📝 提交 Issue</a>
@@ -2413,8 +2555,41 @@ function renderContribute() {
     </section>
   `;
 
-  const handleAiCopy = () => copyText(buildAiContributePrompt(), "✅ 已复制 AI 贡献指令！直接粘贴发给你的 AI 即可一键提 PR（让你的 AI 一键上传资料到仓库）");
-  document.getElementById("mainAiCopyBtn").addEventListener("click", handleAiCopy);
+  let activeAiRole = "student";
+  const aiExplainEl = document.getElementById("aiRoleExplain");
+  const mainAiBtn = document.getElementById("mainAiCopyBtn");
+  const roleTabBtns = stage.querySelectorAll("[data-ai-role]");
+
+  const switchAiRole = (role) => {
+    activeAiRole = role === "teacher" ? "teacher" : "student";
+    roleTabBtns.forEach((b) => {
+      const isAct = b.dataset.aiRole === activeAiRole;
+      b.classList.toggle("active", isAct);
+      b.setAttribute("aria-selected", isAct ? "true" : "false");
+    });
+    if (activeAiRole === "teacher") {
+      aiExplainEl.textContent = "欢迎任课老师分享新版课件与教学资料！点下方复制老师专属指令发给 AI，可一并免费展示您的学术主页与课题组招生介绍：";
+      mainAiBtn.textContent = "🎓 复制老师入驻 AI 指令";
+      mainAiBtn.classList.add("ai-prompt-btn--teacher");
+    } else {
+      aiExplainEl.textContent = "想一键上传课件、真题或笔记？点下方复制指令发给你的 AI，自动整理提 PR，还会生成带寄语的专属贡献者个人页：";
+      mainAiBtn.textContent = "🤖 发给你的 AI";
+      mainAiBtn.classList.remove("ai-prompt-btn--teacher");
+    }
+  };
+
+  roleTabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => switchAiRole(btn.dataset.aiRole));
+  });
+
+  mainAiBtn.addEventListener("click", () => {
+    if (activeAiRole === "teacher") {
+      copyText(buildAiTeacherPrompt(), "✅ 已复制老师入驻 AI 指令！发给 AI 即可上传课件并生成专属学术与招生主页");
+    } else {
+      copyText(buildAiContributePrompt(), "✅ 已复制学生贡献 AI 指令！发给 AI 即可一键提 PR 并生成你的专属个人页");
+    }
+  });
+
   document.getElementById("copyQqBtn").addEventListener("click", () => copyText(QQ_GROUP, `✅ 已复制共创群号 ${QQ_GROUP}`));
   document.getElementById("copyQqBtn2").addEventListener("click", () => copyText(QQ_GROUP_2, `✅ 已复制资料群号 ${QQ_GROUP_2}`));
 
@@ -2425,19 +2600,165 @@ function renderContribute() {
     openQrLightbox("./assets/qq-group-qr-2.jpg", `WHU 电信地空往年资料群（${QQ_GROUP_2}）`);
   });
 
-  document.querySelectorAll("[data-wall-author]").forEach((btn) => {
+  const teacherInviteCard = document.getElementById("teacherInviteCard");
+  if (teacherInviteCard) {
+    teacherInviteCard.addEventListener("click", () => {
+      switchAiRole("teacher");
+      const box = document.getElementById("contribAiBox");
+      if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
+      copyText(buildAiTeacherPrompt(), "✅ 已切换为老师入驻模式并复制 AI 指令！欢迎老师共享课件与招生主页");
+    });
+  }
+
+  stage.querySelectorAll("[data-wall-author]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const c = btn.dataset.wallCourse;
       const aid = btn.dataset.wallAuthor;
-      if (c === "00-培养方案与指南") {
-        navigateHash("#/guide");
-      } else if (c) {
-        navigateHash(`#/course/${encodeURIComponent(c)}?folder=${encodeURIComponent("笔记")}&author=${encodeURIComponent(aid)}`);
-      } else {
-        window.open(btn.dataset.wallGh, "_blank", "noopener");
-      }
+      if (aid) navigateHash(`#/contributor/${encodeURIComponent(aid)}`);
     });
   });
+}
+
+function renderContributorProfile(authorId) {
+  const stage = document.getElementById("mainStage");
+  const author = CONTRIBUTORS.find(
+    (c) => c.id === authorId || (c.id && c.id.toLowerCase() === String(authorId || "").toLowerCase())
+  );
+
+  if (!author) {
+    stage.innerHTML = `
+      <div class="profile-back-row">
+        <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
+      </div>
+      <section class="bento-card empty-box">
+        <h3>暂未找到这位贡献者的主页</h3>
+        <p>可能是最新合并的贡献正在同步，请返回致谢墙稍后刷新查看。</p>
+      </section>`;
+    return;
+  }
+
+  const isTeacher = author.role === "teacher";
+  const avatar = resolveAvatarUrl(author.avatar, author.id);
+  const notes = Array.isArray(author.notes) ? author.notes : [];
+  const totalFiles = notes.reduce((acc, nb) => acc + (Array.isArray(nb.files) ? nb.files.length : 0), 0);
+  const courseCount = new Set(notes.map((nb) => nb.course).filter(Boolean)).size;
+  const safeHomepage = author.homepage && /^https?:\/\//i.test(author.homepage) ? author.homepage : "";
+  const safeGithub = author.github && /^https?:\/\//i.test(author.github) ? author.github : "";
+  const researchTags = Array.isArray(author.research) ? author.research.filter(Boolean) : [];
+  const msgText = (author.message || "").trim();
+  const recruitText = (author.recruitment || "").trim();
+
+  const badgesHtml = isTeacher
+    ? `
+      <span class="profile-badge profile-badge--teacher">🎓 特邀授业老师</span>
+      ${author.title ? `<span class="profile-badge profile-badge--gold">${escapeHtml(author.title)}</span>` : ""}
+      ${totalFiles ? `<span class="profile-badge profile-badge--mint">已共享 ${totalFiles} 份教学资料</span>` : ""}
+    `
+    : `
+      <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
+      ${totalFiles ? `<span class="profile-badge profile-badge--mint">已分享 ${courseCount} 门课程 · ${totalFiles} 份资料</span>` : `<span class="profile-badge profile-badge--pink">开源资料共建者</span>`}
+    `;
+
+  const actionsHtml = `
+    ${safeHomepage ? `<a class="primary-btn small-btn ${isTeacher ? "teacher-cta-btn" : ""}" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗"}</a>` : ""}
+    ${safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub 主页</a>` : ""}
+  `;
+
+  const messageSectionHtml = msgText
+    ? `
+      <section class="bento-card profile-message-card ${isTeacher ? "profile-message-card--teacher" : ""}">
+        <div class="profile-message-head">
+          <span class="profile-message-pill">${isTeacher ? "💌 老师寄语" : "💌 对学弟学妹的话"}</span>
+        </div>
+        <blockquote class="profile-message-text">${escapeHtml(msgText)}</blockquote>
+      </section>`
+    : "";
+
+  const teacherPromoHtml =
+    isTeacher && (researchTags.length || recruitText || safeHomepage)
+      ? `
+      <section class="bento-card teacher-promo-card">
+        <div class="section-heading">
+          <h2>🔬 学术方向与课题组招生介绍</h2>
+          ${safeHomepage ? `<a class="friends-entry-btn comp-entry-btn" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">访问官方主页 ↗</a>` : ""}
+        </div>
+        ${
+          researchTags.length
+            ? `<div class="teacher-research-tags">${researchTags.map((t) => `<span class="teacher-research-pill">${escapeHtml(t)}</span>`).join("")}</div>`
+            : ""
+        }
+        ${recruitText ? `<p class="teacher-recruit-text">${escapeHtml(recruitText)}</p>` : ""}
+      </section>`
+      : "";
+
+  const flatFiles = [];
+  let notesSectionHtml = "";
+  if (notes.length) {
+    const groupsHtml = notes
+      .map((nb) => {
+        const cId = nb.course || "";
+        const courseObj = cId ? findCourseForRoute(cId) : null;
+        const cLabel = cId === "00-培养方案与指南" ? "📘 培养方案与指南" : (courseObj ? `${courseObj.semLabel} · ${courseObj.name}` : cId || "公共资料");
+        const courseHref = cId === "00-培养方案与指南" ? "#/guide" : (cId ? `#/course/${encodeURIComponent(cId)}` : "");
+        const rows = (nb.files || []).map((f) => {
+          const idx = flatFiles.length;
+          const item = { ...f, b: isTeacher ? "老师课件" : "贡献资料" };
+          flatFiles.push(item);
+          return buildFileRowHtml(item, idx);
+        });
+        return `
+          <div class="profile-contrib-group">
+            <div class="profile-contrib-head">
+              ${courseHref ? `<a class="profile-course-link" href="${courseHref}">${escapeHtml(cLabel)} →</a>` : `<span class="profile-course-link">${escapeHtml(cLabel)}</span>`}
+              ${nb.title ? `<h3 class="profile-contrib-title">${escapeHtml(nb.title)}</h3>` : ""}
+            </div>
+            <div class="file-list">${rows.join("")}</div>
+          </div>`;
+      })
+      .join("");
+
+    notesSectionHtml = `
+      <section class="bento-card">
+        <div class="section-heading">
+          <h2>${isTeacher ? "📚 共享课程资料" : "📚 贡献的资料清单"}</h2>
+        </div>
+        <div id="profileFilesMount" class="profile-contrib-list">${groupsHtml}</div>
+      </section>`;
+  } else {
+    notesSectionHtml = `
+      <section class="bento-card profile-thanks-card">
+        <h3>💖 感谢共建 WHU · EIS 开源资料站</h3>
+        <p>${escapeHtml(author.name || author.id)} 参与了本仓库公共课程资料整理、分类或校对工作，欢迎前往 GitHub 查看贡献记录。</p>
+      </section>`;
+  }
+
+  stage.innerHTML = `
+    <div class="profile-back-row">
+      <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
+    </div>
+
+    <section class="bento-card profile-hero ${isTeacher ? "profile-hero--teacher" : ""}">
+      <div class="profile-avatar-wrap ${isTeacher ? "is-teacher" : ""}">
+        <img class="profile-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(author.name || author.id)}" />
+        ${isTeacher ? `<span class="profile-avatar-hat" aria-hidden="true">🎓</span>` : ""}
+      </div>
+      <div class="profile-info">
+        <div class="profile-name-row">
+          <h1>${escapeHtml(author.name || author.id)}</h1>
+          <div class="profile-badges">${badgesHtml}</div>
+        </div>
+        ${actionsHtml.trim() ? `<div class="profile-actions">${actionsHtml}</div>` : ""}
+      </div>
+    </section>
+
+    ${messageSectionHtml}
+    ${teacherPromoHtml}
+    ${notesSectionHtml}
+  `;
+
+  const mount = document.getElementById("profileFilesMount");
+  if (mount && flatFiles.length) {
+    bindFileRowEvents(mount, flatFiles);
+  }
 }
 
 function openQrLightbox(src = "./assets/qq-group-qr.jpg?v=33", title = `WHU-EIS 开源共创 QQ 群（${QQ_GROUP}）`) {

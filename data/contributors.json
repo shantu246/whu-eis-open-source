@@ -1428,7 +1428,7 @@
       "id": "dandelion096",
       "name": "dandelion096",
       "grade": "2025级",
-      "avatar": "./assets/avatars/dandelion096.jpg?v=48",
+      "avatar": "./assets/avatars/dandelion096.jpg",
       "github": "https://github.com/dandelion096",
       "notes": [
         {
@@ -1686,6 +1686,26 @@
               "len": 5813917
             }
           ]
+        },
+        {
+          "course": "03-大二上/电子线路-模电",
+          "title": "武汉大学《电子线路》2024-2025、2025-2026学年期末试题",
+          "files": [
+            {
+              "n": "2024年_24-25电子线路期末试题.pdf",
+              "p": "03-大二上/电子线路-模电/02-历年真题/期末试卷/2024年/2024年_24-25电子线路期末试题.pdf",
+              "k": "pdf",
+              "s": 0.45,
+              "len": 468550
+            },
+            {
+              "n": "2025年_25-26电子线路期末试题.pdf",
+              "p": "03-大二上/电子线路-模电/02-历年真题/期末试卷/2025年/2025年_25-26电子线路期末试题.pdf",
+              "k": "pdf",
+              "s": 0.95,
+              "len": 996592
+            }
+          ]
         }
       ]
     },
@@ -1693,7 +1713,7 @@
       "id": "gogelashvilishushanik-commits",
       "name": "神圣的资本家",
       "grade": "2026级",
-      "avatar": "./assets/avatars/gogelashvilishushanik-commits.jpg?v=49",
+      "avatar": "./assets/avatars/gogelashvilishushanik-commits.jpg",
       "github": "https://github.com/gogelashvilishushanik-commits",
       "notes": [
         {
@@ -1714,7 +1734,7 @@
       "id": "Tr623567",
       "name": "JOTr",
       "grade": "2024级",
-      "avatar": "./assets/avatars/Tr623567.jpg?v=54",
+      "avatar": "https://github.com/Tr623567.png?size=160",
       "github": "https://github.com/Tr623567",
       "notes": [
         {

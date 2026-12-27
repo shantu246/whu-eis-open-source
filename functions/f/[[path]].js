@@ -7,6 +7,7 @@
 
 const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
+const CNB_OWNER = "whu-eis";
 
 const MIME_BY_EXT = {
   ".pdf": "application/pdf",
@@ -189,6 +190,16 @@ export async function onRequest(context) {
         const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
         if (altMainJsd.ok || altMainJsd.status === 206) {
           upstreamRes = altMainJsd;
+          fellBackToMain = true;
+        }
+      } catch {}
+    }
+    if (!fellBackToMain) {
+      const mainCnbUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/main/${cleanEncodedPath}`;
+      try {
+        const altCnb = await fetch(mainCnbUrl, mainFetchOpts);
+        if (altCnb.ok || altCnb.status === 206) {
+          upstreamRes = altCnb;
           fellBackToMain = true;
         }
       } catch {}

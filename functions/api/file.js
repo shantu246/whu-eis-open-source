@@ -6,6 +6,7 @@
 
 const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
+const CNB_OWNER = "whu-eis";
 const BRANCH = "main";
 const RELEASE_TAG = "v1.0-large-files";
 
@@ -92,6 +93,19 @@ export async function onRequest(context) {
     if (relPath.includes("..") || relPath.startsWith("/") || relPath.includes("\\")) {
       return new Response("Invalid path", { status: 400, headers: corsHeaders() });
     }
+    // Direct Tencent Cloud China Mainland (CNB) fast-download redirect for regular files
+    // Keeps /api/file audit logs intact while streaming full file bytes directly from CNB Mainland CDN!
+    if (isDownload && relPath !== "contributors.json" && url.searchParams.get("src") !== "gh") {
+      const cnbDlUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encodePathSegments(relPath)}?download=true`;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          ...corsHeaders(),
+          Location: cnbDlUrl,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
     upstreamUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${encodePathSegments(relPath)}`;
     fileName = customName || relPath.split("/").pop() || "file";
   } else if (releaseAsset) {
@@ -164,6 +178,16 @@ export async function onRequest(context) {
         const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
         if (altMainJsd.ok || altMainJsd.status === 206) {
           upstreamRes = altMainJsd;
+          fellBackToMain = true;
+        }
+      } catch {}
+    }
+    if (!fellBackToMain) {
+      const cnbFallbackUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encodePathSegments(relPath)}`;
+      try {
+        const altCnb = await fetch(cnbFallbackUrl, mainFetchOpts);
+        if (altCnb.ok || altCnb.status === 206) {
+          upstreamRes = altCnb;
           fellBackToMain = true;
         }
       } catch {}
