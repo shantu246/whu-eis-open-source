@@ -220,14 +220,6 @@ button:active:not(:disabled),
   color: #FFFFFF;
 }
 
-.openeis-pill {
-  background: #104492;
-  color: #FFFFFF;
-}
-.openeis-pill:hover {
-  color: #FFFFFF;
-}
-
 .brand-title {
   font-weight: 900;
   font-size: 18px;
@@ -3013,13 +3005,15 @@ body.modal-open .giscus-card iframe {
 }
 
 .icon-mini {
-  width: 34px;
-  height: 34px;
+  position: relative;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 2px solid var(--border);
   background: #FFE4EE;
   color: var(--zb-ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
   align-items: center;
   justify-content: center;
@@ -3117,10 +3111,15 @@ body.modal-open .giscus-card iframe {
     z-index: 90;
     will-change: transform;
     transform: translate3d(-110%, 0, 0);
-    transition: transform 0.24s var(--spring);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.22s var(--spring), visibility 0s linear 0.22s;
   }
   .sidebar.open {
     transform: translate3d(0, 0, 0);
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform 0.22s var(--spring), visibility 0s;
   }
   .sidebar-card {
     height: 100%;
@@ -3255,7 +3254,9 @@ body.modal-open .giscus-card iframe {
     flex-wrap: nowrap;
   }
   .ctrl-btn, .close-btn {
-    padding: 5px 7px;
+    padding: 6px 8px;
+    min-height: 34px;
+    min-width: 32px;
     font-size: 12.5px;
     border-radius: 10px;
     white-space: nowrap;
@@ -3375,7 +3376,9 @@ body.modal-open .giscus-card iframe {
     padding: 5px 7px;
   }
   .icon-pill {
-    padding: 4px 7px;
+    padding: 6px 8px;
+    min-height: 36px;
+    min-width: 38px;
   }
   .top-actions {
     gap: 4px;

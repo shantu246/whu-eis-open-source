@@ -112,6 +112,36 @@ export async function onRequest(context) {
     if (!/^[A-Za-z0-9._-]+$/.test(releaseAsset)) {
       return new Response("Invalid release asset", { status: 400, headers: corsHeaders() });
     }
+    // Smart China Mainland CNB Releases direct download for 100MB+ large textbook packs!
+    // Edge-cached HEAD probe verifies availability on CNB before redirecting 302; falls back seamlessly to GitHub Releases if still syncing.
+    if (isDownload && url.searchParams.get("src") !== "gh") {
+      const cnbRelUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/releases/download/${RELEASE_TAG}/${encodeURIComponent(releaseAsset)}`;
+      try {
+        const probeCtrl = new AbortController();
+        const probeTimer = setTimeout(() => probeCtrl.abort(), 1800);
+        const headRes = await fetch(cnbRelUrl, {
+          method: "HEAD",
+          redirect: "manual",
+          signal: probeCtrl.signal,
+          headers: { "User-Agent": "WHU-EIS-OpenCourseware-Edge/1.0" },
+          cf: {
+            cacheEverything: true,
+            cacheTtlByStatus: { "200-399": 604800, "400-499": 300, "500-599": 60 },
+          },
+        });
+        clearTimeout(probeTimer);
+        if (headRes.ok || (headRes.status >= 300 && headRes.status < 400)) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              ...corsHeaders(),
+              Location: cnbRelUrl,
+              "Cache-Control": "no-store",
+            },
+          });
+        }
+      } catch {}
+    }
     upstreamUrl = `https://github.com/${OWNER}/${REPO}/releases/download/${RELEASE_TAG}/${encodeURIComponent(releaseAsset)}`;
     fileName = customName || releaseAsset;
   } else {

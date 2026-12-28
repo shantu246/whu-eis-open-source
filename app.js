@@ -204,7 +204,11 @@ const FRIEND_LINKS = [
     tag: "电信资料站",
     tagCls: "cat-专必",
     btnLabel: "🚀 访问站点",
-    desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记。",
+    extraLinks: [
+      { label: "🎨 OpenE.i.S", url: "./open-eis/" },
+    ],
+    githubLabel: "GitHub",
+    desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记；同时维护 OpenE.i.S 风格界面。",
   },
   {
     name: "WHU-EIS AI 试点班资料库",
@@ -647,9 +651,15 @@ function getEdgeFileUrl(item) {
 // Smart multi-CDN auto-racer for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
 // Only race our two dedicated high-throughput edge proxies ("edge" = whueis.phoenixlab.cv ESA, "cfpages" = CF Pages);
 // never let flaky jsDelivr overtake dedicated edges based on a 1KB probe!
-const DEFAULT_CDN_ORDER = ["edge", "cfpages", "fastly", "testingcf"];
-const RACE_CANDIDATES = ["edge", "cfpages"];
+// Smart multi-CDN ordering for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
+// On dedicated edge hosts (whueis.phoenixlab.cv / whueis.dotuli.com / pages.dev), always prioritize same-origin "edge"
+// without wasting a China-blocked *.pages.dev background race; keep jsDelivr & cfpages as seamless fallbacks.
+const DEFAULT_CDN_ORDER = IS_EDGE_HOST
+  ? ["edge", "fastly", "testingcf", "cfpages"]
+  : ["edge", "cfpages", "fastly", "testingcf"];
+const RACE_CANDIDATES = IS_EDGE_HOST ? ["edge"] : ["edge", "cfpages"];
 let CDN_ORDER = (() => {
+  if (IS_EDGE_HOST) return [...DEFAULT_CDN_ORDER];
   try {
     const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v48") || "null");
     if (Array.isArray(saved) && saved.length) {
@@ -706,7 +716,7 @@ function getPreviewCandidates(item) {
 
 let _cdnRaceStarted = false;
 function raceCdnNodes() {
-  if (_cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
+  if (IS_EDGE_HOST || _cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
   _cdnRaceStarted = true;
   try {
     if (sessionStorage.getItem("whu_eis_cdn_order_v48")) return;
@@ -1095,7 +1105,12 @@ function prefetchPreview(item) {
   }
 }
 
-function kindLabel(k) {
+function kindLabel(k, name = "") {
+  const low = String(name || "").toLowerCase();
+  if (/\.(html?|xhtml)$/i.test(low)) return "HTML";
+  if (low.endsWith(".rar")) return "RAR";
+  if (low.endsWith(".7z")) return "7Z";
+  if (low.endsWith(".tar.gz") || low.endsWith(".tgz")) return "TAR";
   const map = {
     pdf: "PDF",
     ppt: "PPT",
@@ -1177,7 +1192,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=64");
+    const r = await fetch("./data/contributors.json?v=69");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1430,7 +1445,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=64`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=69`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1451,7 +1466,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=64", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=69", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1902,7 +1917,7 @@ function renderCourse(course) {
         <span class="big-tag cat-${course.cat}">${course.cat}</span>
         <span class="big-tag credit-tag">${escapeHtml(course.cr)} 学分</span>
       </div>
-      <a href="#course-reviews" class="primary-btn" id="jumpReviewBtn">💬 课程与老师评价</a>
+      <button type="button" class="primary-btn" id="jumpReviewBtn">💬 课程与老师评价</button>
     </section>
 
     <section class="bento-card">
@@ -2390,7 +2405,7 @@ function buildFileRowHtml(it, idx, overrideTitle = null) {
   const bucketTag = `<span class="bucket-mini ${it.r ? "is-large" : ""}">${it.r ? "教材大包" : escapeHtml(it.b)}</span>`;
   const shownName = overrideTitle || it.n;
   const badgeCls = isHtmlItem(it) ? "k-code" : `k-${it.k}`;
-  const badgeText = isHtmlItem(it) ? "HTML" : kindLabel(it.k);
+  const badgeText = kindLabel(it.k, it.n);
 
   return `
     <div class="file-row">
@@ -2920,7 +2935,8 @@ function renderFriends() {
       <p class="friend-desc">${escapeHtml(item.desc)}</p>
       <div class="friend-actions">
         <a class="primary-btn small-btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.btnLabel)}</a>
-        <a class="secondary-btn small-btn" href="${escapeHtml(item.github)}" target="_blank" rel="noopener">GitHub 主页</a>
+        ${(item.extraLinks || []).map((ex) => `<a class="secondary-btn small-btn" href="${escapeHtml(ex.url)}" target="_blank" rel="noopener">${escapeHtml(ex.label)}</a>`).join("")}
+        <a class="secondary-btn small-btn" href="${escapeHtml(item.github)}" target="_blank" rel="noopener">${escapeHtml(item.githubLabel || "GitHub 主页")}</a>
       </div>
     </article>`
   ).join("");
@@ -3016,7 +3032,7 @@ function renderLargeFiles() {
         (it) => `
       <div class="file-row">
         <div class="file-left">
-          <span class="kind-badge k-${it.k}">${kindLabel(it.k)}</span>
+          <span class="kind-badge k-${it.k}">${kindLabel(it.k, it.n)}</span>
           <span class="bucket-mini is-large">${escapeHtml(it.courseName)}</span>
           <span class="file-title">${escapeHtml(it.n)}</span>
         </div>
@@ -3155,7 +3171,7 @@ function handleGlobalSearch(q) {
       .map(
         (f, i) => `
         <button type="button" class="sr-item" data-type="file" data-fidx="${i}">
-          <span class="sr-name">${kindLabel(f.k)} · ${escapeHtml(f.n)}</span>
+          <span class="sr-name">${kindLabel(f.k, f.n)} · ${escapeHtml(f.n)}</span>
           <span class="sr-course-pill">${escapeHtml(f.courseName)}</span>
         </button>`
       )
@@ -3540,7 +3556,7 @@ async function openViewer(item, imagePeers = null) {
 
   titleEl.textContent = (item.n || "").split("/").pop();
   const isHtml = isHtmlItem(item);
-  badgeEl.textContent = isHtml ? "HTML" : kindLabel(item.k);
+  badgeEl.textContent = kindLabel(item.k, item.n);
   badgeEl.className = `kind-badge ${isHtml ? "k-code" : `k-${item.k}`}`;
   dlBtn.href = dlUrl;
   if (pdfCtrl) pdfCtrl.classList.add("hidden");
@@ -4170,7 +4186,11 @@ function closeViewer() {
 
 // ================= Controls & Events =================
 function closeMobileSidebar() {
-  document.getElementById("sidebar").classList.remove("open");
+  const sb = document.getElementById("sidebar");
+  sb.classList.remove("open");
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    sb.setAttribute("aria-hidden", "true");
+  }
   document.getElementById("sidebarBackdrop").classList.add("hidden");
   if (document.getElementById("viewerModal").classList.contains("hidden")) {
     document.body.style.overflow = "";
@@ -4224,7 +4244,9 @@ function bindGlobalEvents() {
   });
 
   document.getElementById("menuToggle").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.add("open");
+    const sb = document.getElementById("sidebar");
+    sb.classList.add("open");
+    sb.setAttribute("aria-hidden", "false");
     document.getElementById("sidebarBackdrop").classList.remove("hidden");
     document.body.style.overflow = "hidden";
   });
