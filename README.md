@@ -1,111 +1,169 @@
+<a id="top"></a>
+
 <div align="center">
 
 <br />
+
+<a href="https://whu-eis-open-source.tsinbei.cn/">
+  <img src="./assets/logo.svg" width="68" height="68" alt="WHU · EIS 开源共创" />
+</a>
 
 # WHU · EIS 开源共创
 
 **武汉大学电子信息学院本科课程共享资料库**
 
+<sub>涵盖大一至大四 84 门课程 · 5,245+ 份公开资料 · QQ 群 1075072637</sub>
+
+<br />
+
 <p>
-  <a href="https://189324.xyz/"><img src="https://img.shields.io/badge/在线资料站-189324.xyz-10B981?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="189324.xyz 在线资料站" /></a>
-  <a href="./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/"><img src="https://img.shields.io/badge/学科竞赛-推免加分目录-FF5C8A?style=for-the-badge" alt="推免学科竞赛目录" /></a>
-  <a href="./LARGE_FILES.md"><img src="https://img.shields.io/badge/超大教材包-Releases-3B82F6?style=for-the-badge&logo=github&logoColor=white" alt="超大教材包下载" /></a>
-  <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/开源共创-QQ群_1075072637-6366F1?style=for-the-badge" alt="QQ 群 1075072637" /></a>
+  <a href="https://whu-eis-open-source.tsinbei.cn/"><img src="https://img.shields.io/badge/在线主站-珞家联合加速-E11D48?style=for-the-badge&labelColor=18181B" alt="在线主站 · 珞家联合加速" /></a>
+  <a href="https://189324.xyz/"><img src="https://img.shields.io/badge/备用站-189324.xyz-334155?style=for-the-badge&labelColor=18181B" alt="189324.xyz 备用站" /></a>
+  <a href="./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/"><img src="https://img.shields.io/badge/学科竞赛-推免目录-334155?style=for-the-badge&labelColor=18181B" alt="学科竞赛推免目录" /></a>
+  <a href="./LARGE_FILES.md"><img src="https://img.shields.io/badge/超大教材包-7.9_GB-334155?style=for-the-badge&labelColor=18181B" alt="超大教材包下载" /></a>
 </p>
 
 <p>
-  <a href="#项目简介">项目简介</a> ·
-  <a href="#致谢">致谢</a> ·
-  <a href="#课程一览">课程一览</a> ·
-  <a href="#使用与下载">使用与下载</a> ·
-  <a href="#共建与署名声明">共建与署名</a>
+  <a href="#sites">在线入口</a> ·
+  <a href="#about">项目简介</a> ·
+  <a href="#contributors">致谢</a> ·
+  <a href="#courses">课程一览</a> ·
+  <a href="#download">克隆与下载</a> ·
+  <a href="#contribute">共建与署名</a>
 </p>
 
-<img src="./assets/hero-banner.jpg" alt="WHU-EIS 开源共创封面" width="100%" />
+<br />
+
+<a href="https://whu-eis-open-source.tsinbei.cn/">
+  <img src="./assets/hero-banner.jpg" alt="WHU-EIS 开源共创封面" width="100%" />
+</a>
 
 </div>
 
-> [!TIP]
-> **推荐使用在线资料站**：访问 [**189324.xyz**](https://189324.xyz/) 或国内备案高速站 [**whu-eis-open-source.tsinbei.cn**](https://whu-eis-open-source.tsinbei.cn/)（备用线路：[whueis.dotuli.com](https://whueis.dotuli.com/) · [Cloudflare Pages](https://whu-eis-courseware.pages.dev/) · [GitHub Pages](https://wensikai439.github.io/whu-eis-open-source/)），支持全站关键词秒搜、PDF / Word / 互动网页在线阅览、高速下载，以及课程与任课老师评价。
+<a id="sites"></a>
 
----
+## 在线资料站
+
+推荐使用在线资料站阅览资料，支持全站 `/` 秒搜、PDF / Word 预解码秒开、互动网页笔记与课程评价，校园网及手机流量免代理直连：
+
+| 入口 | 定位与加速说明 | 直达地址 |
+| :--- | :--- | :--- |
+| **官方主站（推荐）** | 与 [**珞家 Luotopia**](https://www.whu.sb) 联合加速 · 腾讯云 EdgeOne 国内备案节点 × CNB 骨干回源 | [**whu-eis-open-source.tsinbei.cn**](https://whu-eis-open-source.tsinbei.cn/) |
+| **官方备用站** | 阿里云 ESA + Cloudflare 全球加速，与主站实时同步 | [**189324.xyz**](https://189324.xyz/)（1893 是 WHU 生日，12 月 24 日是本站生日） |
+| **社区直连站** | 由 `shantu246` 维护的国内直连镜像站点 | [whueis.dotuli.com](https://whueis.dotuli.com/) |
+| **全球静态节点** | 官方 Cloudflare Pages 与 GitHub Pages 永久托管备份 | [Cloudflare Pages](https://whu-eis-courseware.pages.dev/) · [GitHub Pages](https://wensikai439.github.io/whu-eis-open-source/) |
+| **国内代码镜像** | 腾讯云 CNB 国内高速仓库镜像（含 7.9 GB 超大教材包） | [cnb.cool/whu-eis/whu-eis-open-source](https://cnb.cool/whu-eis/whu-eis-open-source) |
+
+<a id="about"></a>
 
 ## 项目简介
 
-本仓库为武汉大学电子信息学院（WHU-EIS）本科课程开源共享资料库，依据学院本科培养方案分类归档，覆盖大一至大四全部学期的课件讲义、历年真题、复习笔记及实验代码，旨在沉淀历届学习资料，为后续年级同学提供清晰、便捷的学习参考。
+本仓库为**武汉大学电子信息学院（WHU-EIS）**本科课程开源共享资料库，依据学院 2024 级与 2026 级培养方案分类归档，完整覆盖大一至大四全部学期的课件讲义、历年真题、复习笔记及实验代码。
+
+此举在院内前所未有，我们希望，当大家学有余力时，能把新版老师的课件 PPT、课堂笔记与复习题分享出来，延续这份正向循环去帮助下一届学弟学妹，**薪火相传，生生不息**。
+
+<table width="100%">
+  <tr>
+    <td width="50%" valign="top">
+      <b>毫秒级在线阅览</b><br />
+      <sub>国内 EdgeOne 边缘直连 + 悬停后台预解码 + 多流 <code>206</code> 并发拉取，PDF / Word / 互动笔记点开即现，清晰度零压缩。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <b>培养方案全景覆盖</b><br />
+      <sub>完整收录大一上至大四下 84 门课程，按专必 / 专选 / 公必 / 公选清晰分类，同步维护推免学科竞赛加分目录。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>全站秒搜与规范归档</b><br />
+      <sub>支持 <kbd>/</kbd> 快捷键全站检索；课程内统一课件、真题、笔记、实验四维结构，历年真题按年份从新到旧排序。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <b>课程评教与 AI 共建</b><br />
+      <sub>每门课内置独立 Giscus 讨论区沉淀选课与复习经验；支持「发给你的 AI」一键规范整理目录并提交 PR。</sub>
+    </td>
+  </tr>
+</table>
 
 > [!NOTE]
 > **署名与版权声明**：本仓库收录的部分历年试卷、笔记与习题资料来源于历届同学及公开学习群分享，整理时暂未能逐一核实出处。**如有部分资料的作者可以联系到，我们将及时补充署名**；若原作者不希望公开收录或涉及版权问题，请随时通过 [GitHub Issue](https://github.com/wensikai439/whu-eis-open-source/issues) 或 QQ 群 `1075072637` 联系维护者，核实后将第一时间移除。
 
----
+<a id="contributors"></a>
 
 ## 致谢
 
-感谢为本仓库提供课件、真题、笔记、实验资料及勘误的每一位同学与学长学姐（持续更新，欢迎共建）：
+感谢为本仓库提供课件、真题、笔记、实验资料、站点维护及勘误的每一位同学与学长学姐（持续更新，欢迎共建）：
+
+<div align="center">
 
 <table>
   <tr>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/afterRain-2005">
-        <img src="https://github.com/afterRain-2005.png?size=128" width="64" height="64" alt="afterRain-2005" /><br />
+        <img src="./assets/avatars/afterRain-2005.png" width="64" height="64" alt="afterRain" /><br />
         <sub><b>afterRain</b></sub>
       </a><br />
-      <sub><a href="https://diveintoeis.github.io">DiveIntoEIS</a></sub>
+      <sub>2024级 · <a href="https://diveintoeis.github.io">DiveIntoEIS</a></sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/wweiyi2004">
-        <img src="https://github.com/wweiyi2004.png?size=128" width="64" height="64" alt="wweiyi2004" /><br />
+        <img src="./assets/avatars/wweiyi2004.jpg" width="64" height="64" alt="wweiyi" /><br />
         <sub><b>wweiyi</b></sub>
       </a><br />
-      <sub><a href="https://github.com/wweiyi2004/whu-eis-ai-materials">AI 试点班资料</a></sub>
+      <sub>2023级 · <a href="https://github.com/wweiyi2004/whu-eis-ai-materials">AI 试点班资料</a></sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/relie-711">
-        <img src="./assets/avatars/khg6djmzk6-png.jpg" width="64" height="64" alt="relie-711" /><br />
+        <img src="./assets/avatars/khg6djmzk6-png.jpg" width="64" height="64" alt="relie-" /><br />
         <sub><b>relie-</b></sub>
-      </a>
+      </a><br />
+      <sub>2026级</sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/Hetu-108">
-        <img src="https://github.com/Hetu-108.png?size=128" width="64" height="64" alt="Hetu-108" /><br />
+        <img src="./assets/avatars/Hetu-108.jpg" width="64" height="64" alt="麻花" /><br />
         <sub><b>麻花</b></sub>
-      </a>
+      </a><br />
+      <sub>2024级</sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/dandelion096">
-        <img src="https://github.com/dandelion096.png?size=128" width="64" height="64" alt="dandelion096" /><br />
+        <img src="./assets/avatars/dandelion096.jpg" width="64" height="64" alt="dandelion096" /><br />
         <sub><b>dandelion096</b></sub>
-      </a>
+      </a><br />
+      <sub>2025级</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/gogelashvilishushanik-commits">
-        <img src="./assets/avatars/gogelashvilishushanik-commits.jpg" width="64" height="64" alt="gogelashvilishushanik-commits" /><br />
+        <img src="./assets/avatars/gogelashvilishushanik-commits.jpg" width="64" height="64" alt="神圣的资本家" /><br />
         <sub><b>神圣的资本家</b></sub>
-      </a>
+      </a><br />
+      <sub>2026级</sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/Tr623567">
-        <img src="./assets/avatars/Tr623567.png" width="64" height="64" alt="Tr623567" /><br />
+        <img src="./assets/avatars/Tr623567.png" width="64" height="64" alt="JOTr" /><br />
         <sub><b>JOTr</b></sub>
-      </a>
+      </a><br />
+      <sub>2024级</sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/shantu246">
         <img src="./assets/avatars/shantu246.jpg" width="64" height="64" alt="shantu246" /><br />
         <sub><b>shantu246</b></sub>
       </a><br />
-      <sub><a href="https://whueis.dotuli.com">网页站点维护者</a></sub>
+      <sub>2025级 · <a href="https://whueis.dotuli.com">站点维护者</a></sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/HsukqiLee">
-        <img src="./assets/avatars/HsukqiLee.jpg" width="64" height="64" alt="HsukqiLee" /><br />
+        <img src="./assets/avatars/HsukqiLee.jpg" width="64" height="64" alt="Hsukqi Lee" /><br />
         <sub><b>Hsukqi Lee</b></sub>
       </a><br />
-      <sub><a href="https://whu-eis-open-source.tsinbei.cn/">站点维护者</a> · <a href="https://www.whu.sb">珞家创建人</a></sub>
+      <sub>2024级 · <a href="https://whu-eis-open-source.tsinbei.cn/">主站维护</a> · <a href="https://www.whu.sb">珞家创建人</a></sub>
     </td>
-    <td align="center" valign="top" width="136">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/PoissonSpot">
         <img src="./assets/avatars/PoissonSpot.png" width="64" height="64" alt="PoissonSpot" /><br />
         <sub><b>PoissonSpot</b></sub>
@@ -115,16 +173,24 @@
   </tr>
 </table>
 
+<p>
+  <a href="https://whu-eis-open-source.tsinbei.cn/#/contribute">查看完整贡献者主页与寄语</a> ·
+  <a href="https://whu-eis-open-source.tsinbei.cn/#/friends">友情链接</a>
+</p>
+
+</div>
+
 <!-- 后续新增贡献者时，按以下格式在上方 <table> 的 <tr> 中补充头像与主页链接即可：
-    <td align="center" valign="top" width="128">
+    <td align="center" valign="top" width="148">
       <a href="https://github.com/USERNAME">
-        <img src="https://github.com/USERNAME.png?size=128" width="64" height="64" alt="USERNAME" /><br />
+        <img src="./assets/avatars/USERNAME.jpg" width="64" height="64" alt="USERNAME" /><br />
         <sub><b>昵称 / 姓名</b></sub>
-      </a>
+      </a><br />
+      <sub>20XX级</sub>
     </td>
 -->
 
----
+<a id="courses"></a>
 
 ## 课程一览
 
@@ -293,32 +359,38 @@
 </table>
 
 <p align="center">
-  <a href="./00-%E5%9F%B9%E5%85%BB%E6%96%B9%E6%A1%88%E4%B8%8E%E6%8C%87%E5%8D%97/"><b>📘 培养方案与推免细则</b></a> ·
-  <a href="./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/"><b>🏆 推免学科竞赛目录</b></a> ·
-  <a href="./LARGE_FILES.md"><b>📦 超大教材包直链（>45 MB）</b></a> ·
-  <a href="https://189324.xyz/#/friends"><b>🔗 友情链接</b></a>
+  <a href="./00-%E5%9F%B9%E5%85%BB%E6%96%B9%E6%A1%88%E4%B8%8E%E6%8C%87%E5%8D%97/"><b>培养方案与推免细则</b></a> ·
+  <a href="./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/"><b>推免学科竞赛目录</b></a> ·
+  <a href="./LARGE_FILES.md"><b>超大教材包直链（>45 MB）</b></a> ·
+  <a href="https://whu-eis-open-source.tsinbei.cn/#/friends"><b>友情链接</b></a>
 </p>
 
----
+<a id="download"></a>
 
-## 使用与下载
-
-| 方式 | 适用场景 | 访问入口 |
-| :--- | :--- | :--- |
-| **在线资料站（推荐）** | 手机/电脑直接搜索课程、在线阅览 PDF/Word/互动笔记、查看课程评价 | [189324.xyz](https://189324.xyz/) · [备用站 1](https://whu-eis-courseware.pages.dev/) · [备用站 2](https://wensikai439.github.io/whu-eis-open-source/) |
-| **GitHub 仓库浏览** | 按学期和课程目录查找、下载单个文件 | 点击上方「课程一览」中任意课程进入 |
-| **超大教材包下载** | 获取超过 45 MB 的扫描教材、题库合集与视频资料 | [LARGE_FILES.md](./LARGE_FILES.md)（Releases 直链） |
+## 本地克隆与大包下载
 
 <details>
-<summary><b>命令行按学期拉取到本地（Git 稀疏克隆）</b></summary>
+<summary><b>按学期稀疏克隆到本地（国内推荐 CNB 源，免代理满速）</b></summary>
 
 ```bash
+# 国内极速镜像（腾讯云 CNB，推荐）
+git clone --filter=blob:none --sparse https://cnb.cool/whu-eis/whu-eis-open-source.git
+cd whu-eis-open-source
+git sparse-checkout set "04-大二下"
+
+# 或使用 GitHub 官方源
 git clone --filter=blob:none --sparse https://github.com/wensikai439/whu-eis-open-source.git
 cd whu-eis-open-source
 git sparse-checkout set "04-大二下"
 ```
 
-批量下载 Releases 教材大包：
+</details>
+
+<details>
+<summary><b>批量下载 7.9 GB 超大教材包（>45 MB 扫描教材 / 题库 / 视频）</b></summary>
+
+- 在线查看完整分包直链索引：[**LARGE_FILES.md**](./LARGE_FILES.md)
+- 使用 GitHub CLI 一键拉取全部教材大包：
 
 ```bash
 gh release download v1.0-large-files -R wensikai439/whu-eis-open-source
@@ -326,10 +398,35 @@ gh release download v1.0-large-files -R wensikai439/whu-eis-open-source
 
 </details>
 
----
+<a id="contribute"></a>
 
 ## 共建与署名声明
 
-- **一键 AI 贡献**：打开在线资料站 [**成为贡献者**](https://189324.xyz/#/contribute) 页面，点击「发给你的 AI」复制规范指令，即可让你的 AI 自动按目录和真题年份整理并提交 PR；也可阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 手动提交。
+- **一键 AI 贡献**：打开主站 [**成为贡献者**](https://whu-eis-open-source.tsinbei.cn/#/contribute) 页面，点击「发给你的 AI」复制规范指令，即可让你的 AI 自动按目录和真题年份整理并提交 PR；也可阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 手动提交。
 - **交流与资料群**：开源共创 QQ 群 `1075072637` · 往年资料 QQ 群 `730283593`。
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="240">
+      <img src="./assets/qq-group-qr.jpg" width="180" alt="开源共创 QQ 群 1075072637" /><br />
+      <sub><b>开源共创 QQ 群：1075072637</b></sub>
+    </td>
+    <td align="center" width="240">
+      <img src="./assets/qq-group-qr-2.jpg" width="180" alt="往年资料 QQ 群 730283593" /><br />
+      <sub><b>往年资料 QQ 群：730283593</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
+
 - **使用说明**：本仓库仅限学习交流，禁止商业用途。**如有部分资料的作者可以联系到，我们将及时补充署名**；如涉及版权或隐私问题，请随时联系维护者移除。
+
+<br />
+
+<div align="center">
+
+<sub><b>WHU · EIS 开源共创</b> · 薪火相传，生生不息</sub><br />
+<sub><a href="https://whu-eis-open-source.tsinbei.cn/">珞家联合主站</a> · <a href="https://189324.xyz/">189324.xyz</a>（1893 是 WHU 生日，12 月 24 日是本站生日） · <a href="#top">返回顶部</a></sub>
+
+</div>
