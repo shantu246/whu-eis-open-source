@@ -18,7 +18,12 @@ const GISCUS_CONFIG = {
 const QQ_GROUP = "1075072637";
 const QQ_GROUP_2 = "730283593";
 
+const IS_CN_EDGE_HOST =
+  location.hostname === "whu-eis-open-source.tsinbei.cn" ||
+  location.hostname.endsWith(".tsinbei.cn");
+
 const IS_EDGE_HOST =
+  IS_CN_EDGE_HOST ||
   location.hostname === "whueis.phoenixlab.cv" ||
   location.hostname.endsWith(".whueis.phoenixlab.cv") ||
   location.hostname === "whueis.dotuli.com" ||
@@ -29,6 +34,7 @@ const EDGE_PROXY_ORIGIN = IS_EDGE_HOST
   ? ""
   : "https://whueis.phoenixlab.cv";
 
+const CN_EDGE_ORIGIN = "https://whu-eis-open-source.tsinbei.cn";
 const CNB_REPO = "whu-eis/whu-eis-open-source";
 
 const CURRICULUM_YEARS = {
@@ -209,6 +215,22 @@ const FRIEND_LINKS = [
     ],
     githubLabel: "GitHub",
     desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记；同时维护 OpenE.i.S 风格界面。",
+  },
+  {
+    name: "珞家 Luotopia",
+    author: "Hsukqi Lee",
+    handle: "HsukqiLee",
+    avatar: "./assets/avatars/HsukqiLee.jpg",
+    url: "https://www.whu.sb",
+    github: "https://github.com/HsukqiLee",
+    tag: "珞家 · 国内镜像",
+    tagCls: "cat-专必",
+    btnLabel: "🌸 访问珞家",
+    extraLinks: [
+      { label: "⚡ 国内高速站", url: "https://whu-eis-open-source.tsinbei.cn/" },
+    ],
+    githubLabel: "GitHub",
+    desc: "由 2024 级 Hsukqi Lee 创建的跨平台武汉大学校园助手「珞家（Luotopia）」，同时搭建并维护 WHU·EIS 开源资料站国内备案高速站点。",
   },
   {
     name: "WHU-EIS AI 试点班资料库",
@@ -648,20 +670,25 @@ function getEdgeFileUrl(item) {
   return `${baseOrigin}/f/${encodeURIComponent(ref)}/${encodePath(item.p)}`;
 }
 
-// Smart multi-CDN auto-racer for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
-// Only race our two dedicated high-throughput edge proxies ("edge" = whueis.phoenixlab.cv ESA, "cfpages" = CF Pages);
-// never let flaky jsDelivr overtake dedicated edges based on a 1KB probe!
+function getCnEdgeFileUrl(item) {
+  if (item.r) return getEdgeUrl(item, false);
+  const ref = getItemRef(item);
+  return `${CN_EDGE_ORIGIN}/f/${encodeURIComponent(ref)}/${encodePath(item.p)}`;
+}
+
 // Smart multi-CDN ordering for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
-// On dedicated edge hosts (whueis.phoenixlab.cv / whueis.dotuli.com / pages.dev), always prioritize same-origin "edge"
-// without wasting a China-blocked *.pages.dev background race; keep jsDelivr & cfpages as seamless fallbacks.
-const DEFAULT_CDN_ORDER = IS_EDGE_HOST
+// Prioritize China Mainland ICP-filed Tencent EdgeOne -> Tencent CNB POP cache ("cnedge" on whueis.phoenixlab.cv/pages/gh-pages,
+// or same-origin "edge" on tsinbei.cn), with automatic hedged fallback to same-origin "edge" and jsDelivr!
+const DEFAULT_CDN_ORDER = IS_CN_EDGE_HOST
   ? ["edge", "fastly", "testingcf", "cfpages"]
-  : ["edge", "cfpages", "fastly", "testingcf"];
-const RACE_CANDIDATES = IS_EDGE_HOST ? ["edge"] : ["edge", "cfpages"];
+  : IS_EDGE_HOST
+    ? ["cnedge", "edge", "fastly", "testingcf"]
+    : ["cnedge", "edge", "cfpages", "fastly", "testingcf"];
+const RACE_CANDIDATES = IS_EDGE_HOST ? ["cnedge", "edge"] : ["cnedge", "edge", "cfpages"];
 let CDN_ORDER = (() => {
   if (IS_EDGE_HOST) return [...DEFAULT_CDN_ORDER];
   try {
-    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v48") || "null");
+    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v69") || "null");
     if (Array.isArray(saved) && saved.length) {
       const clean = saved.filter((n) => RACE_CANDIDATES.includes(n));
       if (clean.length) return [...new Set([...clean, ...DEFAULT_CDN_ORDER])];
@@ -670,10 +697,15 @@ let CDN_ORDER = (() => {
   return [...DEFAULT_CDN_ORDER];
 })();
 
+function usesCnEdgePrimary() {
+  return IS_CN_EDGE_HOST || CDN_ORDER[0] === "cnedge";
+}
+
 function buildCdnUrl(node, item) {
   if (item.r) return getEdgeUrl(item, false);
   const ref = getItemRef(item);
   const ep = encodePath(item.p);
+  if (node === "cnedge") return IS_CN_EDGE_HOST ? getEdgeFileUrl(item) : getCnEdgeFileUrl(item);
   if (node === "edge") return getEdgeFileUrl(item);
   if (node === "cfpages") {
     if (location.hostname === "shantu-eis.pages.dev") return null;
@@ -719,7 +751,7 @@ function raceCdnNodes() {
   if (IS_EDGE_HOST || _cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
   _cdnRaceStarted = true;
   try {
-    if (sessionStorage.getItem("whu_eis_cdn_order_v48")) return;
+    if (sessionStorage.getItem("whu_eis_cdn_order_v69")) return;
   } catch {}
   const probeItem = { p: "00-培养方案与指南/电子信息学院培养方案要点.md", s: 0.01 };
   const winners = [];
@@ -746,7 +778,7 @@ function raceCdnNodes() {
       winners.sort((a, b) => a.ms - b.ms);
       CDN_ORDER = [...new Set([...winners.map((w) => w.node), ...DEFAULT_CDN_ORDER])];
       try {
-        sessionStorage.setItem("whu_eis_cdn_order_v48", JSON.stringify(CDN_ORDER));
+        sessionStorage.setItem("whu_eis_cdn_order_v69", JSON.stringify(CDN_ORDER));
       } catch {}
     }
   });
@@ -811,6 +843,12 @@ function ensurePdfWorkerUrl() {
   if (_pdfWorkerBlobUrl) return Promise.resolve(_pdfWorkerBlobUrl);
   if (_pdfWorkerPromise) return _pdfWorkerPromise;
   _pdfWorkerPromise = (async () => {
+    // On China Mainland ICP-filed EdgeOne hosts (tsinbei.cn), load same-origin Brotli worker directly over
+    // the warm HTTP/2 connection — zero extra DNS/TLS handshake & zero ArrayBuffer->Blob startup delay!
+    if (IS_CN_EDGE_HOST) {
+      _pdfUseNpmCmaps = false;
+      return "./vendor/pdfjs/pdf.worker.min.js?v=9";
+    }
     // Load 1.08 MB pdf.worker.min.js from Aliyun Mainland China CDN (registry.npmmirror.com, 20ms ping, ~4.8 MB/s!)
     // and wrap in a same-origin Blob URL so zero overseas bandwidth is spent on PDF.js engine!
     try {
@@ -834,39 +872,41 @@ function ensurePdfWorkerUrl() {
 }
 
 function getPdfCmapOpts() {
-  return _pdfUseNpmCmaps
-    ? {
-        cMapUrl: `${PDFJS_NPM_BASE}/cmaps/`,
-        cMapPacked: true,
-        standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
-      }
-    : {
-        cMapUrl: "./vendor/pdfjs/cmaps/",
-        cMapPacked: true,
-      };
+  // Always prefer full 169-file Aliyun Mainland China npmmirror CMap & standard_fonts set (20ms ping, SW-cached)
+  // so rare Chinese/CJK PDF encodings never miss glyphs; fall back to local 10-file subset only if offline/blocked.
+  if (!_pdfUseNpmCmaps && !IS_CN_EDGE_HOST) {
+    return {
+      cMapUrl: "./vendor/pdfjs/cmaps/",
+      cMapPacked: true,
+      standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
+    };
+  }
+  return {
+    cMapUrl: `${PDFJS_NPM_BASE}/cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
+  };
 }
 
 function warmPdfWorkerOnce() {
   if (_pdfCmapsWarmed) return;
   _pdfCmapsWarmed = true;
-  // Pre-warm core Chinese CMap tables from Mainland China npmmirror CDN into sw.js cache (ZERO overseas traffic!)
+  const cmapBase = `${PDFJS_NPM_BASE}/cmaps`;
   [
-    `${PDFJS_NPM_BASE}/cmaps/Adobe-GB1-UCS2.bcmap`,
-    `${PDFJS_NPM_BASE}/cmaps/UniGB-UTF16-H.bcmap`,
-    `${PDFJS_NPM_BASE}/cmaps/UniGB-UCS2-H.bcmap`,
+    `${cmapBase}/Adobe-GB1-UCS2.bcmap`,
+    `${cmapBase}/UniGB-UTF16-H.bcmap`,
+    `${cmapBase}/UniGB-UCS2-H.bcmap`,
   ].forEach((u) => fetch(u, { priority: "low" }).catch(() => {}));
 }
 
 async function ensurePdfJs() {
   warmPdfWorkerOnce();
   if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions.workerSrc) return window.pdfjsLib;
+  const pdfMainSources = IS_CN_EDGE_HOST
+    ? ["./vendor/pdfjs/pdf.min.js?v=9", `${PDFJS_NPM_BASE}/build/pdf.min.js`]
+    : [`${PDFJS_NPM_BASE}/build/pdf.min.js`, "./vendor/pdfjs/pdf.min.js?v=9"];
   const [, workerUrl] = await Promise.all([
-    window.pdfjsLib
-      ? Promise.resolve()
-      : loadScriptWithFallback([
-          `${PDFJS_NPM_BASE}/build/pdf.min.js`,
-          "./vendor/pdfjs/pdf.min.js?v=9",
-        ]),
+    window.pdfjsLib ? Promise.resolve() : loadScriptWithFallback(pdfMainSources),
     ensurePdfWorkerUrl(),
   ]);
   if (window.pdfjsLib) {
@@ -877,14 +917,14 @@ async function ensurePdfJs() {
 
 async function ensureDocxPreview() {
   if (window.docx && window.docx.renderAsync) return window.docx;
-  await loadScriptWithFallback([
-    "https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js",
-    "./vendor/docx/jszip.min.js?v=26",
-  ]);
-  await loadScriptWithFallback([
-    "https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js",
-    "./vendor/docx/docx-preview.min.js?v=26",
-  ]);
+  const jszipSources = IS_CN_EDGE_HOST
+    ? ["./vendor/docx/jszip.min.js?v=26", "https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js"]
+    : ["https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js", "./vendor/docx/jszip.min.js?v=26"];
+  const docxSources = IS_CN_EDGE_HOST
+    ? ["./vendor/docx/docx-preview.min.js?v=26", "https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js"]
+    : ["https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js", "./vendor/docx/docx-preview.min.js?v=26"];
+  await loadScriptWithFallback(jszipSources);
+  await loadScriptWithFallback(docxSources);
   return window.docx;
 }
 
@@ -921,11 +961,11 @@ function cachePdfDoc(key, entry) {
   }
 }
 
-async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders = null) {
+async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders = null, expectedBytes = 0) {
   const resp = await fetch(url, signal ? { signal } : undefined);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   if (onHeaders) onHeaders();
-  const total = Number(resp.headers.get("content-length") || "0");
+  const total = Number(resp.headers.get("content-length") || "0") || Number(expectedBytes || 0);
   if (!onProgress || !resp.body || !total) {
     const buf = await resp.arrayBuffer();
     if (onProgress) onProgress(100);
@@ -953,7 +993,7 @@ async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders
 
 // Staggered Hedged Fetch: fires #1 CDN immediately; if TTFB stalls >1.5s on a congested domestic carrier,
 // automatically hedges #2 CDN in parallel, takes whichever finishes first, and aborts the slower stream!
-function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200) {
+function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200, expectedBytes = 0) {
   return new Promise((resolve, reject) => {
     const ctrlA = new AbortController();
     const ctrlB = new AbortController();
@@ -999,7 +1039,7 @@ function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200) {
       startedB = true;
       fetchStreamWithProgress(urlB, makeProg("B"), ctrlB.signal, () => {
         if (!progressOwner) progressOwner = "B";
-      })
+      }, expectedBytes)
         .then((buf) => {
           if (buf && buf.byteLength > 0) finishOk(buf, "B");
           else handleFail("B");
@@ -1017,7 +1057,7 @@ function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200) {
       headersReceived = true;
       clearTimeout(hedgeTimer);
       if (!progressOwner) progressOwner = "A";
-    })
+    }, expectedBytes)
       .then((buf) => {
         if (buf && buf.byteLength > 0) finishOk(buf, "A");
         else handleFail("A");
@@ -1037,19 +1077,29 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
   }
 
   const cands = preferEdgeFirst
-    ? [...new Set([getEdgeFileUrl(item), ...getPreviewCandidates(item)])]
+    ? [
+        ...new Set([
+          IS_CN_EDGE_HOST ? getEdgeFileUrl(item) : getCnEdgeFileUrl(item),
+          getEdgeFileUrl(item),
+          ...getPreviewCandidates(item),
+        ]),
+      ]
     : getPreviewCandidates(item);
-  const hedgeMs = !item.s || item.s <= 2.0 ? 900 : 1400;
+  const expectedBytes = (item && item.len) || 0;
+  const cnPrimary = usesCnEdgePrimary() || (cands[0] && cands[0].startsWith(CN_EDGE_ORIGIN + "/"));
+  const hedgeMs = cnPrimary
+    ? (!item.s || item.s <= 2.0 ? 1500 : 2500)
+    : (!item.s || item.s <= 2.0 ? 900 : 1400);
 
   const prom = (async () => {
     if (cands.length >= 2) {
       try {
-        const buf = await fetchHedgedPair(cands[0], cands[1], onProgress, hedgeMs);
+        const buf = await fetchHedgedPair(cands[0], cands[1], onProgress, hedgeMs, expectedBytes);
         if (buf && buf.byteLength > 0) return buf;
       } catch {}
       for (const cand of cands.slice(2)) {
         try {
-          const buf = await fetchStreamWithProgress(cand, onProgress);
+          const buf = await fetchStreamWithProgress(cand, onProgress, null, null, expectedBytes);
           if (buf && buf.byteLength > 0) return buf;
         } catch {}
       }
@@ -1057,14 +1107,14 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
     }
     for (const cand of cands) {
       try {
-        const buf = await fetchStreamWithProgress(cand, onProgress);
+        const buf = await fetchStreamWithProgress(cand, onProgress, null, null, expectedBytes);
         if (buf && buf.byteLength > 0) return buf;
       } catch {}
     }
     return null;
   })();
 
-  if (key && (!item.s || item.s <= 6.5)) {
+  if (key && (!item.s || item.s <= 12.0)) {
     _fileBufCache.set(key, prom);
     while (_fileBufCache.size > FILE_BUF_CACHE_MAX) {
       const oldest = _fileBufCache.keys().next().value;
@@ -1086,10 +1136,11 @@ function prefetchPreview(item) {
   } else if (item.k === "pdf") {
     ensurePdfJs().catch(() => {});
     const isMob = window.innerWidth <= 960;
-    const singleLim = isMob ? 1.5 : 3.0;
+    const cnFast = usesCnEdgePrimary();
+    const singleLim = cnFast ? (isMob ? 4.0 : 8.0) : (isMob ? 1.5 : 3.0);
     if (!item.s || item.s <= singleLim) {
       fetchBufferSmart(item, null, false).catch(() => {});
-    } else {
+    } else if (!cnFast) {
       fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-524287" }, priority: "low" }).catch(() => {});
     }
   } else if (item.k === "doc" && lower.endsWith(".docx")) {
@@ -1136,7 +1187,7 @@ function showToast(msg) {
 }
 
 // Embedded tiny 2.2KB-gzipped curriculum core for 0ms instant first paint (no waiting for 511KB catalog.json!)
-const CORE_CATALOG = {"repo":"shantu246/whu-eis-open-source","branch":"main","releaseTag":"v1.0-large-files","rev":"64e6c5b","guide":[{"n":"2026版电子信息类培养方案.pdf","b":"指南","k":"pdf","s":2.49,"p":"00-培养方案与指南/2026版电子信息类培养方案.pdf","len":2607496},{"n":"AI试点班生存指南(wweiyi).pdf","b":"指南","k":"pdf","s":0.25,"p":"00-培养方案与指南/AI试点班生存指南(wweiyi).pdf"},{"n":"AI试点班课程时间线与知识树(wweiyi).md","b":"指南","k":"code","s":0.03,"p":"00-培养方案与指南/AI试点班课程时间线与知识树(wweiyi).md"},{"n":"电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf"},{"n":"电子信息学院培养方案要点.md","b":"指南","k":"code","s":0.0,"p":"00-培养方案与指南/电子信息学院培养方案要点.md"},{"n":"实验报告模板.doc","b":"模板","k":"doc","s":0.09,"p":"00-培养方案与指南/通用实验报告模板/实验报告模板.doc"},{"n":"“AI+PPT制作”实验报告模板.doc","b":"模板","k":"doc","s":0.54,"p":"00-培养方案与指南/通用实验报告模板/补充资料/“AI+PPT制作”实验报告模板.doc"},{"n":"实验报告模板20230624.doc","b":"模板","k":"doc","s":0.11,"p":"00-培养方案与指南/通用实验报告模板/补充资料/实验报告模板20230624.doc"},{"n":"武汉大学教学实验报告模板-A4-g.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4-g.doc"},{"n":"武汉大学教学实验报告模板-A4.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4.doc"},{"n":"物理演示实验报告模版.doc","b":"模板","k":"doc","s":1.96,"p":"00-培养方案与指南/通用实验报告模板/补充资料/物理演示实验报告模版.doc"}],"semesters":[{"id":"01-大一上","label":"大一上","short":"大一上","courses":[{"id":"01-大一上/电工电子实验","name":"电工电子实验","cat":"专必","cr":"1.0","fc":8,"lc":0},{"id":"01-大一上/高数B1","name":"高数B1","cat":"公必","cr":"5.0","fc":84,"lc":1},{"id":"01-大一上/线代A","name":"线代A","cat":"公必","cr":"3.0","fc":33,"lc":1},{"id":"01-大一上/C++程序设计","name":"C++程序设计","cat":"公必","cr":"4.0","fc":220,"lc":1},{"id":"01-大一上/大学英语1","name":"大学英语1","cat":"公必","cr":"3.0","fc":8,"lc":0},{"id":"01-大一上/思修","name":"思修","cat":"公必","cr":"2.5","fc":4,"lc":0},{"id":"01-大一上/军理","name":"军理","cat":"公必","cr":"4.0","fc":3,"lc":0},{"id":"01-大一上/国安与四史","name":"国安与四史","cat":"公必","cr":"3.0","fc":2,"lc":0},{"id":"01-大一上/通识与选修","name":"通识与选修","cat":"公选","cr":"6.0","fc":16,"lc":0}]},{"id":"02-大一下","label":"大一下（含暑1）","short":"大一下","courses":[{"id":"02-大一下/数字系统基础-数电","name":"数字系统基础-数电","cat":"专必","cr":"3.5","fc":863,"lc":6},{"id":"02-大一下/暑1-程序设计实践","name":"暑1-程序设计实践","cat":"专必","cr":"2.0","fc":185,"lc":0},{"id":"02-大一下/暑1-工程训练-SmartCar","name":"暑1-工程训练-SmartCar","cat":"专选","cr":"1.0","fc":70,"lc":0},{"id":"02-大一下/算法与数据","name":"算法与数据","cat":"专选","cr":"3.0","fc":25,"lc":0},{"id":"02-大一下/空间科学概论","name":"空间科学概论","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/工程制图与CAD","name":"工程制图与CAD","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/高数B2","name":"高数B2","cat":"公必","cr":"5.0","fc":38,"lc":0},{"id":"02-大一下/大物A上","name":"大物A上","cat":"公必","cr":"4.0","fc":50,"lc":15},{"id":"02-大一下/马原","name":"马原","cat":"公必","cr":"2.5","fc":8,"lc":0},{"id":"02-大一下/史纲","name":"史纲","cat":"公必","cr":"2.5","fc":3,"lc":0},{"id":"02-大一下/大学英语2","name":"大学英语2","cat":"公必","cr":"3.0","fc":5,"lc":0},{"id":"02-大一下/心理健康","name":"心理健康","cat":"公必","cr":"2.0","fc":2,"lc":0},{"id":"02-大一下/自然科学经典导引","name":"自然科学经典导引","cat":"公必","cr":"2.0","fc":0,"lc":0}]},{"id":"03-大二上","label":"大二上","short":"大二上","courses":[{"id":"03-大二上/电子线路-模电","name":"电子线路-模电","cat":"专必","cr":"5.0","fc":337,"lc":4},{"id":"03-大二上/数学物理方法","name":"数学物理方法","cat":"专必","cr":"3.5","fc":223,"lc":7},{"id":"03-大二上/工程随机数学","name":"工程随机数学","cat":"专必","cr":"3.0","fc":223,"lc":4},{"id":"03-大二上/电工电子工程训练","name":"电工电子工程训练","cat":"专必","cr":"2.0","fc":2,"lc":0},{"id":"03-大二上/人工智能导论","name":"人工智能导论","cat":"专必","cr":"2.0","fc":16,"lc":0},{"id":"03-大二上/大物A下","name":"大物A下","cat":"公必","cr":"4.0","fc":272,"lc":4},{"id":"03-大二上/大物实验","name":"大物实验","cat":"公必","cr":"2.0","fc":35,"lc":0},{"id":"03-大二上/毛概","name":"毛概","cat":"公必","cr":"2.5","fc":45,"lc":1},{"id":"03-大二上/思政实践与劳动教育","name":"思政实践与劳动教育","cat":"公必","cr":"4.0","fc":0,"lc":0}]},{"id":"04-大二下","label":"大二下（含暑2）","short":"大二下","courses":[{"id":"04-大二下/信号与系统","name":"信号与系统","cat":"专必","cr":"3.5","fc":347,"lc":6},{"id":"04-大二下/微机原理与接口","name":"微机原理与接口","cat":"专必","cr":"2.5","fc":185,"lc":1},{"id":"04-大二下/电磁场理论","name":"电磁场理论","cat":"专必","cr":"3.0","fc":152,"lc":2},{"id":"04-大二下/高频电子线路","name":"高频电子线路","cat":"专必","cr":"3.0","fc":113,"lc":1},{"id":"04-大二下/传感器技术","name":"传感器技术","cat":"专必","cr":"2.0","fc":55,"lc":0},{"id":"04-大二下/最优化方法","name":"最优化方法","cat":"专必","cr":"2.0","fc":89,"lc":0},{"id":"04-大二下/电波传播","name":"电波传播","cat":"专必","cr":"2.5","fc":0,"lc":0},{"id":"04-大二下/应用光学与精密机械","name":"应用光学与精密机械","cat":"专必","cr":"5.5","fc":3,"lc":0},{"id":"04-大二下/计算机系统","name":"计算机系统","cat":"专必","cr":"3.0","fc":138,"lc":0},{"id":"04-大二下/互联网基础","name":"互联网基础","cat":"专选","cr":"2.0","fc":5,"lc":1},{"id":"04-大二下/暑2-专业选修模块","name":"暑2-专业选修模块","cat":"专选","cr":"2.0","fc":3,"lc":0},{"id":"04-大二下/习概","name":"习概","cat":"公必","cr":"3.0","fc":4,"lc":0}]},{"id":"05-大三上","label":"大三上","short":"大三上","courses":[{"id":"05-大三上/数字信号处理-DSP","name":"数字信号处理-DSP","cat":"专必","cr":"3.0","fc":67,"lc":9},{"id":"05-大三上/通信原理","name":"通信原理","cat":"专必","cr":"3.0","fc":82,"lc":3},{"id":"05-大三上/通信原理实验","name":"通信原理实验","cat":"专必","cr":"1.0","fc":7,"lc":0},{"id":"05-大三上/单片机-微处理器","name":"单片机-微处理器","cat":"专必","cr":"2.5","fc":796,"lc":2},{"id":"05-大三上/信息论基础","name":"信息论基础","cat":"专必","cr":"2.5","fc":31,"lc":1},{"id":"05-大三上/自动控制原理","name":"自动控制原理","cat":"专必","cr":"2.5","fc":10,"lc":0},{"id":"05-大三上/原子物理与量子力学","name":"原子物理与量子力学","cat":"专必","cr":"3.5","fc":5,"lc":0},{"id":"05-大三上/信号与通信实验","name":"信号与通信实验","cat":"专必","cr":"1.0","fc":1,"lc":0},{"id":"05-大三上/微波技术与电动力学","name":"微波技术与电动力学","cat":"专必","cr":"3.5","fc":0,"lc":0},{"id":"05-大三上/波动光学","name":"波动光学","cat":"专必","cr":"2.0","fc":0,"lc":0},{"id":"05-大三上/机器学习与AI实践","name":"机器学习与AI实践","cat":"专必","cr":"3.0","fc":68,"lc":0},{"id":"05-大三上/集成电路设计","name":"集成电路设计","cat":"专选","cr":"4.0","fc":55,"lc":1},{"id":"05-大三上/光通信技术","name":"光通信技术","cat":"专选","cr":"2.5","fc":7,"lc":0},{"id":"05-大三上/光电系统综合设计与训练","name":"光电系统综合设计与训练","cat":"专选","cr":"2.0","fc":19,"lc":0},{"id":"05-大三上/科学计算方法","name":"科学计算方法","cat":"专选","cr":"3.0","fc":72,"lc":1},{"id":"05-大三上/电子系统综合设计","name":"电子系统综合设计","cat":"专选","cr":"2.0","fc":1,"lc":0},{"id":"05-大三上/测控电路与误差理论","name":"测控电路与误差理论","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"06-大三下","label":"大三下（含暑3）","short":"大三下","courses":[{"id":"06-大三下/电信网原理及综合实践","name":"电信网原理及综合实践","cat":"专必","cr":"3.0","fc":23,"lc":1},{"id":"06-大三下/天线原理","name":"天线原理","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/射频电路","name":"射频电路","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/深度学习","name":"深度学习","cat":"专必","cr":"2.0","fc":31,"lc":0},{"id":"06-大三下/光电检测与实验","name":"光电检测与实验","cat":"专必","cr":"4.0","fc":0,"lc":0},{"id":"06-大三下/计算机网络","name":"计算机网络","cat":"专选","cr":"3.0","fc":1,"lc":0},{"id":"06-大三下/无线通信","name":"无线通信","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/数字图像处理","name":"数字图像处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/语音信号处理","name":"语音信号处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/嵌入式系统设计","name":"嵌入式系统设计","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/雷达原理与GNSS","name":"雷达原理与GNSS","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/集成电路综合训练","name":"集成电路综合训练","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/激光与光电子选修","name":"激光与光电子选修","cat":"专选","cr":"2.5","fc":0,"lc":0},{"id":"06-大三下/图像处理与机器视觉","name":"图像处理与机器视觉","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/多核并行编程","name":"多核并行编程","cat":"专选","cr":"3.0","fc":56,"lc":0},{"id":"06-大三下/电子与通信专业实践","name":"电子与通信专业实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/人工智能研究实践","name":"人工智能研究实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/软件构造基础","name":"软件构造基础","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"07-大四上","label":"大四上","short":"大四上","courses":[{"id":"07-大四上/企业实习","name":"企业实习","cat":"专必","cr":"1.0","fc":0,"lc":0},{"id":"07-大四上/科研能力训练实践","name":"科研能力训练实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/电磁环境与仿真","name":"电磁环境与仿真","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"07-大四上/智能系统设计实践","name":"智能系统设计实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/跨学院选修课","name":"跨学院选修课","cat":"专选","cr":"6.0","fc":18,"lc":0}]},{"id":"08-大四下","label":"大四下","short":"大四下","courses":[{"id":"08-大四下/毕业论文（设计）","name":"毕业论文（设计）","cat":"专必","cr":"5.0","fc":0,"lc":0}]}]};
+const CORE_CATALOG = {"repo":"shantu246/whu-eis-open-source","branch":"main","releaseTag":"v1.0-large-files","rev":"d589e7c","guide":[{"n":"2026版电子信息类培养方案.pdf","b":"指南","k":"pdf","s":2.49,"p":"00-培养方案与指南/2026版电子信息类培养方案.pdf","len":2607496},{"n":"AI试点班生存指南(wweiyi).pdf","b":"指南","k":"pdf","s":0.25,"p":"00-培养方案与指南/AI试点班生存指南(wweiyi).pdf"},{"n":"AI试点班课程时间线与知识树(wweiyi).md","b":"指南","k":"code","s":0.03,"p":"00-培养方案与指南/AI试点班课程时间线与知识树(wweiyi).md"},{"n":"电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf"},{"n":"电子信息学院培养方案要点.md","b":"指南","k":"code","s":0.0,"p":"00-培养方案与指南/电子信息学院培养方案要点.md"},{"n":"实验报告模板.doc","b":"模板","k":"doc","s":0.09,"p":"00-培养方案与指南/通用实验报告模板/实验报告模板.doc"},{"n":"“AI+PPT制作”实验报告模板.doc","b":"模板","k":"doc","s":0.54,"p":"00-培养方案与指南/通用实验报告模板/补充资料/“AI+PPT制作”实验报告模板.doc"},{"n":"实验报告模板20230624.doc","b":"模板","k":"doc","s":0.11,"p":"00-培养方案与指南/通用实验报告模板/补充资料/实验报告模板20230624.doc"},{"n":"武汉大学教学实验报告模板-A4-g.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4-g.doc"},{"n":"武汉大学教学实验报告模板-A4.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4.doc"},{"n":"物理演示实验报告模版.doc","b":"模板","k":"doc","s":1.96,"p":"00-培养方案与指南/通用实验报告模板/补充资料/物理演示实验报告模版.doc"}],"semesters":[{"id":"01-大一上","label":"大一上","short":"大一上","courses":[{"id":"01-大一上/电工电子实验","name":"电工电子实验","cat":"专必","cr":"1.0","fc":8,"lc":0},{"id":"01-大一上/高数B1","name":"高数B1","cat":"公必","cr":"5.0","fc":84,"lc":1},{"id":"01-大一上/线代A","name":"线代A","cat":"公必","cr":"3.0","fc":33,"lc":1},{"id":"01-大一上/C++程序设计","name":"C++程序设计","cat":"公必","cr":"4.0","fc":220,"lc":1},{"id":"01-大一上/大学英语1","name":"大学英语1","cat":"公必","cr":"3.0","fc":8,"lc":0},{"id":"01-大一上/思修","name":"思修","cat":"公必","cr":"2.5","fc":4,"lc":0},{"id":"01-大一上/军理","name":"军理","cat":"公必","cr":"4.0","fc":3,"lc":0},{"id":"01-大一上/国安与四史","name":"国安与四史","cat":"公必","cr":"3.0","fc":2,"lc":0},{"id":"01-大一上/通识与选修","name":"通识与选修","cat":"公选","cr":"6.0","fc":16,"lc":0}]},{"id":"02-大一下","label":"大一下（含暑1）","short":"大一下","courses":[{"id":"02-大一下/数字系统基础-数电","name":"数字系统基础-数电","cat":"专必","cr":"3.5","fc":863,"lc":6},{"id":"02-大一下/暑1-程序设计实践","name":"暑1-程序设计实践","cat":"专必","cr":"2.0","fc":185,"lc":0},{"id":"02-大一下/暑1-工程训练-SmartCar","name":"暑1-工程训练-SmartCar","cat":"专选","cr":"1.0","fc":70,"lc":0},{"id":"02-大一下/算法与数据","name":"算法与数据","cat":"专选","cr":"3.0","fc":25,"lc":0},{"id":"02-大一下/空间科学概论","name":"空间科学概论","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/工程制图与CAD","name":"工程制图与CAD","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/高数B2","name":"高数B2","cat":"公必","cr":"5.0","fc":38,"lc":0},{"id":"02-大一下/大物A上","name":"大物A上","cat":"公必","cr":"4.0","fc":50,"lc":15},{"id":"02-大一下/马原","name":"马原","cat":"公必","cr":"2.5","fc":8,"lc":0},{"id":"02-大一下/史纲","name":"史纲","cat":"公必","cr":"2.5","fc":3,"lc":0},{"id":"02-大一下/大学英语2","name":"大学英语2","cat":"公必","cr":"3.0","fc":5,"lc":0},{"id":"02-大一下/心理健康","name":"心理健康","cat":"公必","cr":"2.0","fc":2,"lc":0},{"id":"02-大一下/自然科学经典导引","name":"自然科学经典导引","cat":"公必","cr":"2.0","fc":0,"lc":0}]},{"id":"03-大二上","label":"大二上","short":"大二上","courses":[{"id":"03-大二上/电子线路-模电","name":"电子线路-模电","cat":"专必","cr":"5.0","fc":337,"lc":4},{"id":"03-大二上/数学物理方法","name":"数学物理方法","cat":"专必","cr":"3.5","fc":223,"lc":7},{"id":"03-大二上/工程随机数学","name":"工程随机数学","cat":"专必","cr":"3.0","fc":223,"lc":4},{"id":"03-大二上/电工电子工程训练","name":"电工电子工程训练","cat":"专必","cr":"2.0","fc":2,"lc":0},{"id":"03-大二上/人工智能导论","name":"人工智能导论","cat":"专必","cr":"2.0","fc":16,"lc":0},{"id":"03-大二上/大物A下","name":"大物A下","cat":"公必","cr":"4.0","fc":272,"lc":4},{"id":"03-大二上/大物实验","name":"大物实验","cat":"公必","cr":"2.0","fc":35,"lc":0},{"id":"03-大二上/毛概","name":"毛概","cat":"公必","cr":"2.5","fc":45,"lc":1},{"id":"03-大二上/思政实践与劳动教育","name":"思政实践与劳动教育","cat":"公必","cr":"4.0","fc":0,"lc":0}]},{"id":"04-大二下","label":"大二下（含暑2）","short":"大二下","courses":[{"id":"04-大二下/信号与系统","name":"信号与系统","cat":"专必","cr":"3.5","fc":347,"lc":6},{"id":"04-大二下/微机原理与接口","name":"微机原理与接口","cat":"专必","cr":"2.5","fc":185,"lc":1},{"id":"04-大二下/电磁场理论","name":"电磁场理论","cat":"专必","cr":"3.0","fc":152,"lc":2},{"id":"04-大二下/高频电子线路","name":"高频电子线路","cat":"专必","cr":"3.0","fc":113,"lc":1},{"id":"04-大二下/传感器技术","name":"传感器技术","cat":"专必","cr":"2.0","fc":55,"lc":0},{"id":"04-大二下/最优化方法","name":"最优化方法","cat":"专必","cr":"2.0","fc":89,"lc":0},{"id":"04-大二下/电波传播","name":"电波传播","cat":"专必","cr":"2.5","fc":0,"lc":0},{"id":"04-大二下/应用光学与精密机械","name":"应用光学与精密机械","cat":"专必","cr":"5.5","fc":3,"lc":0},{"id":"04-大二下/计算机系统","name":"计算机系统","cat":"专必","cr":"3.0","fc":138,"lc":0},{"id":"04-大二下/互联网基础","name":"互联网基础","cat":"专选","cr":"2.0","fc":5,"lc":1},{"id":"04-大二下/暑2-专业选修模块","name":"暑2-专业选修模块","cat":"专选","cr":"2.0","fc":3,"lc":0},{"id":"04-大二下/习概","name":"习概","cat":"公必","cr":"3.0","fc":4,"lc":0}]},{"id":"05-大三上","label":"大三上","short":"大三上","courses":[{"id":"05-大三上/数字信号处理-DSP","name":"数字信号处理-DSP","cat":"专必","cr":"3.0","fc":67,"lc":9},{"id":"05-大三上/通信原理","name":"通信原理","cat":"专必","cr":"3.0","fc":82,"lc":3},{"id":"05-大三上/通信原理实验","name":"通信原理实验","cat":"专必","cr":"1.0","fc":7,"lc":0},{"id":"05-大三上/单片机-微处理器","name":"单片机-微处理器","cat":"专必","cr":"2.5","fc":796,"lc":2},{"id":"05-大三上/信息论基础","name":"信息论基础","cat":"专必","cr":"2.5","fc":31,"lc":1},{"id":"05-大三上/自动控制原理","name":"自动控制原理","cat":"专必","cr":"2.5","fc":10,"lc":0},{"id":"05-大三上/原子物理与量子力学","name":"原子物理与量子力学","cat":"专必","cr":"3.5","fc":5,"lc":0},{"id":"05-大三上/信号与通信实验","name":"信号与通信实验","cat":"专必","cr":"1.0","fc":1,"lc":0},{"id":"05-大三上/微波技术与电动力学","name":"微波技术与电动力学","cat":"专必","cr":"3.5","fc":0,"lc":0},{"id":"05-大三上/波动光学","name":"波动光学","cat":"专必","cr":"2.0","fc":0,"lc":0},{"id":"05-大三上/机器学习与AI实践","name":"机器学习与AI实践","cat":"专必","cr":"3.0","fc":68,"lc":0},{"id":"05-大三上/集成电路设计","name":"集成电路设计","cat":"专选","cr":"4.0","fc":55,"lc":1},{"id":"05-大三上/光通信技术","name":"光通信技术","cat":"专选","cr":"2.5","fc":7,"lc":0},{"id":"05-大三上/光电系统综合设计与训练","name":"光电系统综合设计与训练","cat":"专选","cr":"2.0","fc":19,"lc":0},{"id":"05-大三上/科学计算方法","name":"科学计算方法","cat":"专选","cr":"3.0","fc":72,"lc":1},{"id":"05-大三上/电子系统综合设计","name":"电子系统综合设计","cat":"专选","cr":"2.0","fc":1,"lc":0},{"id":"05-大三上/测控电路与误差理论","name":"测控电路与误差理论","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"06-大三下","label":"大三下（含暑3）","short":"大三下","courses":[{"id":"06-大三下/电信网原理及综合实践","name":"电信网原理及综合实践","cat":"专必","cr":"3.0","fc":23,"lc":1},{"id":"06-大三下/天线原理","name":"天线原理","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/射频电路","name":"射频电路","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/深度学习","name":"深度学习","cat":"专必","cr":"2.0","fc":31,"lc":0},{"id":"06-大三下/光电检测与实验","name":"光电检测与实验","cat":"专必","cr":"4.0","fc":0,"lc":0},{"id":"06-大三下/计算机网络","name":"计算机网络","cat":"专选","cr":"3.0","fc":1,"lc":0},{"id":"06-大三下/无线通信","name":"无线通信","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/数字图像处理","name":"数字图像处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/语音信号处理","name":"语音信号处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/嵌入式系统设计","name":"嵌入式系统设计","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/雷达原理与GNSS","name":"雷达原理与GNSS","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/集成电路综合训练","name":"集成电路综合训练","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/激光与光电子选修","name":"激光与光电子选修","cat":"专选","cr":"2.5","fc":0,"lc":0},{"id":"06-大三下/图像处理与机器视觉","name":"图像处理与机器视觉","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/多核并行编程","name":"多核并行编程","cat":"专选","cr":"3.0","fc":56,"lc":0},{"id":"06-大三下/电子与通信专业实践","name":"电子与通信专业实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/人工智能研究实践","name":"人工智能研究实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/软件构造基础","name":"软件构造基础","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"07-大四上","label":"大四上","short":"大四上","courses":[{"id":"07-大四上/企业实习","name":"企业实习","cat":"专必","cr":"1.0","fc":0,"lc":0},{"id":"07-大四上/科研能力训练实践","name":"科研能力训练实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/电磁环境与仿真","name":"电磁环境与仿真","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"07-大四上/智能系统设计实践","name":"智能系统设计实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/跨学院选修课","name":"跨学院选修课","cat":"专选","cr":"6.0","fc":18,"lc":0}]},{"id":"08-大四下","label":"大四下","short":"大四下","courses":[{"id":"08-大四下/毕业论文（设计）","name":"毕业论文（设计）","cat":"专必","cr":"5.0","fc":0,"lc":0}]}]};
 
 // Global State
 let CATALOG = null;
@@ -1189,10 +1240,12 @@ let galleryState = {
   index: -1,
 };
 
+let CONTRIBUTORS_LOADED = false;
+
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=69");
+    const r = await fetch("./data/contributors.json?v=73");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1202,6 +1255,43 @@ async function loadLocalContributors() {
     }
   } catch {}
   CONTRIBUTORS = [];
+}
+
+function mergeContributorLists(localList, liveList) {
+  const localById = new Map();
+  (localList || []).forEach((c) => {
+    if (c && c.id) localById.set(c.id.toLowerCase(), c);
+  });
+  const merged = [];
+  const seen = new Set();
+  (liveList || []).forEach((live) => {
+    if (!live || !live.id) return;
+    const key = live.id.toLowerCase();
+    seen.add(key);
+    const loc = localById.get(key);
+    if (!loc) {
+      merged.push(live);
+      return;
+    }
+    const useLocalAvatar =
+      loc.avatar && loc.avatar.startsWith("./assets/avatars/") && (!live.avatar || /^https?:\/\//i.test(live.avatar));
+    merged.push({
+      ...loc,
+      ...live,
+      avatar: useLocalAvatar ? loc.avatar : live.avatar || loc.avatar,
+      roleLabel: live.roleLabel || loc.roleLabel,
+      homepageLabel: live.homepageLabel || loc.homepageLabel,
+      extraBadges: Array.isArray(live.extraBadges) && live.extraBadges.length ? live.extraBadges : loc.extraBadges,
+      extraLinks: Array.isArray(live.extraLinks) && live.extraLinks.length ? live.extraLinks : loc.extraLinks,
+      notes: Array.isArray(live.notes) && live.notes.length >= (loc.notes || []).length ? live.notes : loc.notes,
+    });
+  });
+  (localList || []).forEach((loc) => {
+    if (loc && loc.id && !seen.has(loc.id.toLowerCase())) {
+      merged.push(loc);
+    }
+  });
+  return merged;
 }
 
 function indexContributorFiles() {
@@ -1229,17 +1319,18 @@ function refreshLiveContributorsInBackground() {
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       if (!data || !Array.isArray(data.contributors) || !data.contributors.length) return;
-      const oldSig = JSON.stringify(CONTRIBUTORS);
-      const newSig = JSON.stringify(data.contributors);
-      if (oldSig !== newSig) {
-        data.contributors.forEach((a) => {
-          (a.notes || []).forEach((nb) => {
-            (nb.files || []).forEach((f) => {
-              f._fromLive = true;
-            });
+      data.contributors.forEach((a) => {
+        (a.notes || []).forEach((nb) => {
+          (nb.files || []).forEach((f) => {
+            f._fromLive = true;
           });
         });
-        CONTRIBUTORS = data.contributors;
+      });
+      const merged = mergeContributorLists(CONTRIBUTORS, data.contributors);
+      const oldSig = JSON.stringify(CONTRIBUTORS);
+      const newSig = JSON.stringify(merged);
+      if (oldSig !== newSig) {
+        CONTRIBUTORS = merged;
         indexContributorFiles();
         if (state.mode === "contribute" || state.mode === "contributor" || (state.mode === "course" && state.activeFolder === "笔记")) {
           handleHashRoute();
@@ -1445,7 +1536,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=69`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=73`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1466,7 +1557,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=69", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=73", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1501,10 +1592,13 @@ async function init() {
 
   // Step 2: Load tiny local contributors.json immediately (zero 511KB catalog contention on first PDF open!)
   loadLocalContributors().then(() => {
+    CONTRIBUTORS_LOADED = true;
     indexContributorFiles();
     renderSidebar();
     if (state.mode === "contribute") {
       renderContribute();
+    } else if (state.mode === "contributor") {
+      handleHashRoute();
     } else if (state.mode === "course" && state.activeFolder === "笔记") {
       const c = findCourseForRoute(state.activeCourseId);
       if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
@@ -1985,6 +2079,11 @@ function renderCourseContent(course) {
       area.innerHTML = `<div class="empty-box"><h3>没找到匹配文件</h3><p>换个关键词试试吧。</p></div>`;
       return;
     }
+    const extractYearScore = (it) => {
+      const m = /(20[0-3]\d)/.exec(`${it.n || ""} ${it.p || ""}`);
+      return m ? Number(m[1]) : 0;
+    };
+    matched.sort((a, b) => extractYearScore(b) - extractYearScore(a));
     const slice = matched.slice(0, state.visibleLimit);
     let mHtml = `<div class="file-list">${slice.map((it, i) => buildFileRowHtml(it, i)).join("")}</div>`;
     if (matched.length > state.visibleLimit) {
@@ -2369,16 +2468,30 @@ function bindFileRowEvents(container, items) {
   if (hasPdf) ensurePdfJs().catch(() => {});
   if (hasOffice) preconnectOfficeOnce();
 
-  // Silently warm top 2 visible PDF/DOCX items while user reads the file list (huge perceived speedup on China 4G!)
+  // Silently warm top visible previewable items while user reads the file list (instant click-to-open!)
+  const isMobWarm = window.innerWidth <= 960;
+  const cnFastWarm = usesCnEdgePrimary();
+  const maxWarmSize = cnFastWarm ? (isMobWarm ? 2.5 : 5.0) : (isMobWarm ? 1.5 : 3.0);
+  const warmCount = cnFastWarm && !isMobWarm ? 3 : 2;
   const topWarmCandidates = items
-    .filter((it) => it && !it.r && (it.k === "pdf" || (it.k === "doc" && (it.n || "").toLowerCase().endsWith(".docx"))))
-    .slice(0, 2);
+    .filter(
+      (it) =>
+        it &&
+        !it.r &&
+        (!it.s || it.s <= maxWarmSize) &&
+        (it.k === "pdf" ||
+          (it.k === "doc" && (it.n || "").toLowerCase().endsWith(".docx")) ||
+          isHtmlItem(it) ||
+          it.k === "img" ||
+          it.k === "code")
+    )
+    .slice(0, warmCount);
   if (topWarmCandidates.length) {
     setTimeout(() => {
       const vm = document.getElementById("viewerModal");
       if (vm && !vm.classList.contains("hidden")) return;
       topWarmCandidates.forEach((it) => prefetchPreview(it));
-    }, 350);
+    }, cnFastWarm ? 200 : 350);
   }
 
   container.querySelectorAll(".act-preview").forEach((btn) => {
@@ -2618,6 +2731,17 @@ function renderContributorProfile(authorId) {
   );
 
   if (!author) {
+    if (!CONTRIBUTORS_LOADED) {
+      stage.innerHTML = `
+        <div class="profile-back-row">
+          <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
+        </div>
+        <section class="bento-card empty-box">
+          <h3>✨ 正在加载贡献者主页…</h3>
+          <p>片刻即达，请稍候。</p>
+        </section>`;
+      return;
+    }
     stage.innerHTML = `
       <div class="profile-back-row">
         <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
@@ -2642,6 +2766,22 @@ function renderContributorProfile(authorId) {
   const buildCrestSvg = (uid) =>
     `<svg class="badge-crest-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="${uid}" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#F472B6"/></linearGradient></defs><path d="M12 2L4.5 5.2v5.8c0 5 3.2 9.5 7.5 11 4.3-1.5 7.5-6 7.5-11V5.2L12 2z" fill="url(#${uid})" stroke="#FEF9C3" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 6.8L8.8 12.6h3.1l-.9 4.6 4.2-5.8h-3.1l.9-4.6z" fill="#1E1B4B"/></svg>`;
 
+  const buildSakuraSvg = (uid) =>
+    `<svg class="badge-crest-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="${uid}" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFE4E6"/><stop offset="55%" stop-color="#FDA4AF"/><stop offset="100%" stop-color="#FDE047"/></linearGradient></defs><path d="M12 2.5c1.5 2.4 2.2 4.6 1.2 6.8 2.1-1.3 4.5-1.1 6.8.1-1.6 2.2-3.4 3.5-5.7 3.6 1.9 1.6 2.6 3.9 2.2 6.5-2.5-.8-4.4-2.2-5.3-4.3-.9 2.1-2.8 3.5-5.3 4.3-.4-2.6.3-4.9 2.2-6.5-2.3-.1-4.1-1.4-5.7-3.6 2.3-1.2 4.7-1.4 6.8-.1-1-2.2-.3-4.4 1.2-6.8l.8 1.4.8-1.4z" fill="url(#${uid})" stroke="#FFF1F2" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="#881337"/></svg>`;
+
+  const extraBadgesHtml = (Array.isArray(author.extraBadges) ? author.extraBadges : [])
+    .filter((b) => b && b.label)
+    .map((b, idx) => {
+      const styleCls = b.style === "luojia" ? "profile-badge--luojia" : "profile-badge--gold";
+      const iconHtml = b.style === "luojia" ? buildSakuraSvg(`sakuraBadgeGrad${idx}`) : "";
+      const inner = `${iconHtml}<span>${escapeHtml(b.label)}</span>`;
+      if (b.url && /^https?:\/\//i.test(b.url)) {
+        return `<a class="profile-badge ${styleCls}" href="${escapeHtml(b.url)}" target="_blank" rel="noopener" title="访问 ${escapeHtml(b.label)} 相关站点">${inner}</a>`;
+      }
+      return `<span class="profile-badge ${styleCls}">${inner}</span>`;
+    })
+    .join("");
+
   const badgesHtml = isTeacher
     ? `
       <span class="profile-badge profile-badge--teacher">🎓 特邀授业老师</span>
@@ -2650,11 +2790,20 @@ function renderContributorProfile(authorId) {
     : `
       <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
       ${isMaintainer ? `<span class="profile-badge profile-badge--maintainer">${buildCrestSvg("crestBadgeGrad")}<span>${escapeHtml(author.roleLabel)}</span></span>` : ""}
+      ${extraBadgesHtml}
     `;
 
   const homepageBtnLabel = author.homepageLabel || (isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗");
+  const extraLinksHtml = (Array.isArray(author.extraLinks) ? author.extraLinks : [])
+    .filter((ex) => ex && ex.label && ex.url && /^https?:\/\//i.test(ex.url))
+    .map(
+      (ex) =>
+        `<a class="secondary-btn small-btn" href="${escapeHtml(ex.url)}" target="_blank" rel="noopener">${escapeHtml(ex.label)}</a>`
+    )
+    .join("");
   const actionsHtml = `
     ${safeHomepage ? `<a class="primary-btn small-btn ${isTeacher ? "teacher-cta-btn" : ""}" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${escapeHtml(homepageBtnLabel)}</a>` : ""}
+    ${extraLinksHtml}
     ${safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub 主页</a>` : ""}
   `;
 
@@ -3394,9 +3543,10 @@ function renderOfficeEmbed(item, body, altBtn) {
   body.innerHTML = `
     <div class="office-stage">
       <div class="office-loading-overlay" id="officeLoadingMask">
-        <h3>正在通过边缘加速加载在线预览…</h3>
-        <p>首次加载 PPT / Word 约需 1–3 秒，也可直接下载原件本地查看</p>
+        <h3>正在通过在线 Office 引擎加载预览…</h3>
+        <p>首次加载 PPT / 旧版 Word 约需 1–3 秒，也可以直接高速下载本地打开</p>
         <div class="pdf-progress-wrap"><div class="pdf-progress-bar" style="width:65%;"></div></div>
+        <a class="primary-btn" style="margin-top:14px;" href="${escapeHtml(getEdgeUrl(item, true))}">国内高速下载原件</a>
       </div>
       <iframe id="officeIframe" class="viewer-iframe" src="${escapeHtml(officeSrc)}" title="${escapeHtml(item.n)}"></iframe>
     </div>`;
@@ -3582,7 +3732,7 @@ async function openViewer(item, imagePeers = null) {
         <p>首次加载后将自动缓存在本机，二次打开瞬间直出</p>
         <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="htmlProgressBar" style="width:20%;"></div></div>
       </div>`;
-    const fullScreenHttpsUrl = `${getEdgeFileUrl(item)}?render=1`;
+    const fullScreenHttpsUrl = `${IS_CN_EDGE_HOST ? getEdgeFileUrl(item) : getCnEdgeFileUrl(item)}?render=1`;
     if (altBtn) {
       altBtn.textContent = "新标签全屏";
       altBtn.classList.remove("hidden");
@@ -3626,9 +3776,29 @@ async function openViewer(item, imagePeers = null) {
   } else if (item.k === "ppt" || item.k === "doc" || item.k === "xls") {
     renderOfficeEmbed(item, body, altBtn);
   } else if (item.k === "img") {
-    if (Array.isArray(imagePeers) && imagePeers.length > 1) {
-      const idx = Math.max(0, imagePeers.findIndex((x) => x.p === item.p));
-      galleryState = { items: imagePeers, index: idx };
+    let peers = Array.isArray(imagePeers) && imagePeers.length > 1 ? imagePeers : null;
+    if (!peers && item.p && item.p.includes("/")) {
+      const dir = item.p.slice(0, item.p.lastIndexOf("/") + 1);
+      const seenPaths = new Set();
+      const sibs = [];
+      const collect = (arr) => {
+        (arr || []).forEach((x) => {
+          if (x && x.k === "img" && !x.r && x.p && x.p.startsWith(dir) && !x.p.slice(dir.length).includes("/") && !seenPaths.has(x.p)) {
+            seenPaths.add(x.p);
+            sibs.push(x);
+          }
+        });
+      };
+      ALL_COURSES.forEach((c) => collect(c.files));
+      collect(ALL_FILES_FLAT);
+      if (sibs.length > 1) {
+        sibs.sort((a, b) => (a.n || "").localeCompare(b.n || "", "zh-Hans-CN", { numeric: true }));
+        peers = sibs;
+      }
+    }
+    if (peers && peers.length > 1) {
+      const idx = Math.max(0, peers.findIndex((x) => x.p === item.p));
+      galleryState = { items: peers, index: idx };
       if (imgCtrl) imgCtrl.classList.remove("hidden");
       renderGalleryImage(idx);
     } else {
@@ -3710,7 +3880,8 @@ async function loadPdfDocument(item) {
   // Hybrid Fast Path: on mobile only download tiny PDFs (<= 1.5 MB) whole; everything larger streams
   // only EOF xref + Page 1 via pure 256 KB Range chunks so domestic 4G/5G never waits 15s for a 5 MB file!
   const isMobileView = window.innerWidth <= 960;
-  const singleShotLimit = isMobileView ? 1.5 : 3.0;
+  const cnFastPdf = usesCnEdgePrimary();
+  const singleShotLimit = cnFastPdf ? (isMobileView ? 10.0 : 22.0) : (isMobileView ? 1.5 : 3.0);
   const useSingleShot = !item.s || item.s <= singleShotLimit;
   if (useSingleShot) {
     try {
@@ -3746,12 +3917,13 @@ async function loadPdfDocument(item) {
       let stallTimer = null;
       let hardTimer = null;
       try {
+        const isCnCand = IS_CN_EDGE_HOST || candUrl.startsWith(CN_EDGE_ORIGIN + "/");
         const rangeOpts = {
           url: candUrl,
           ...cmapOpts,
           rangeChunkSize: chunkSize,
-          disableAutoFetch: true,
-          disableStream: true,
+          disableAutoFetch: !isCnCand,
+          disableStream: !isCnCand,
         };
         if (item.len && item.len > 0) rangeOpts.length = item.len;
         loadingTask = pdfjsLib.getDocument(rangeOpts);
@@ -4185,12 +4357,24 @@ function closeViewer() {
 }
 
 // ================= Controls & Events =================
+function syncSidebarAria() {
+  const sb = document.getElementById("sidebar");
+  if (!sb) return;
+  const isMobile = window.matchMedia("(max-width: 960px)").matches;
+  if (!isMobile) {
+    sb.removeAttribute("aria-hidden");
+    sb.classList.remove("open");
+    const bd = document.getElementById("sidebarBackdrop");
+    if (bd) bd.classList.add("hidden");
+  } else {
+    sb.setAttribute("aria-hidden", sb.classList.contains("open") ? "false" : "true");
+  }
+}
+
 function closeMobileSidebar() {
   const sb = document.getElementById("sidebar");
   sb.classList.remove("open");
-  if (window.matchMedia("(max-width: 960px)").matches) {
-    sb.setAttribute("aria-hidden", "true");
-  }
+  syncSidebarAria();
   document.getElementById("sidebarBackdrop").classList.add("hidden");
   if (document.getElementById("viewerModal").classList.contains("hidden")) {
     document.body.style.overflow = "";
@@ -4198,6 +4382,7 @@ function closeMobileSidebar() {
 }
 
 function bindGlobalEvents() {
+  syncSidebarAria();
   window.addEventListener("hashchange", handleHashRoute);
 
   document.getElementById("brandHome").addEventListener("click", (e) => {
@@ -4254,7 +4439,13 @@ function bindGlobalEvents() {
   document.getElementById("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
 
   const searchInput = document.getElementById("globalSearch");
-  searchInput.addEventListener("input", (e) => handleGlobalSearch(e.target.value));
+  let _slashFocusAt = 0;
+  searchInput.addEventListener("input", (e) => {
+    if (Date.now() - _slashFocusAt < 120 && e.target.value.startsWith("/")) {
+      e.target.value = e.target.value.slice(1);
+    }
+    handleGlobalSearch(e.target.value);
+  });
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".search-wrap")) {
       document.getElementById("searchDropdown").classList.add("hidden");
@@ -4265,7 +4456,10 @@ function bindGlobalEvents() {
     const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
     if (e.key === "/" && !inInput && !modalOpen) {
       e.preventDefault();
+      e.stopPropagation();
+      _slashFocusAt = Date.now();
       searchInput.focus();
+      searchInput.select();
     } else if (e.key === "Escape") {
       document.getElementById("searchDropdown").classList.add("hidden");
       closeYearMenu();
@@ -4299,6 +4493,7 @@ function bindGlobalEvents() {
   });
 
   window.addEventListener("resize", () => {
+    syncSidebarAria();
     if (!pdfState.doc || document.getElementById("viewerModal").classList.contains("hidden")) return;
     clearTimeout(pdfState.resizeTimer);
     pdfState.resizeTimer = setTimeout(() => {

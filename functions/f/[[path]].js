@@ -1,9 +1,15 @@
-// Cloudflare Pages Function: /f/<ref>/<repo-path>
-// Path-based immutable Edge CDN proxy for WHU-EIS course files:
-// - Explicit Cloudflare POP Edge Cache (`caches.default`) for <15ms cache hits on pinned SHAs
-// - Supports `?render=1` for `.html`/`.htm` interactive study notes (sandboxed CSP fullscreen view on mobile/desktop!)
-// - Full HTTP 206 Range streaming for large PDFs
-// - Automatic fallback to jsDelivr if raw.githubusercontent.com hiccups
+// Unified Edge Function: /f/<ref>/<repo-path>
+// Auto-adapts to BOTH Tencent EdgeOne Pages (China Mainland) AND Cloudflare Pages (Global):
+// - On Tencent EdgeOne China Mainland (!request.cf):
+//   1. EdgeOne Independent POP Cache (`caches.default` + `eo: { cacheKey }`) for ~15-50ms cache hits!
+//   2. Primary upstream: Tencent Cloud China Mainland CNB (`cnb.cool`, same-cloud domestic backbone, ~40-150ms!)
+//   3. Seamless fallback: CNB main -> fastly.jsdelivr.net -> raw.githubusercontent.com
+//   4. Honest `Accept-Ranges` header so PDF.js streams Tencent China CDN cleanly in one blazing pass
+// - On Cloudflare Pages (request.cf):
+//   1. Cloudflare POP Edge Cache (`caches.default`) for <15ms hits
+//   2. Primary upstream: raw.githubusercontent.com (~10ms from CF) with full HTTP 206 Range streaming
+//   3. Seamless fallback: cdn.jsdelivr.net -> main -> cnb.cool
+// - Supports `?render=1` for `.html`/`.htm` interactive study notes (sandboxed CSP fullscreen view)
 
 const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
@@ -48,7 +54,8 @@ function corsHeaders() {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
-    "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type",
+    "Access-Control-Expose-Headers":
+      "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-EIS-Origin, X-EIS-Cache, X-EIS-Runtime",
   };
 }
 
@@ -76,6 +83,20 @@ function injectSandboxStorageShim(html) {
     return html.slice(0, pos) + SANDBOX_STORAGE_SHIM + html.slice(pos);
   }
   return SANDBOX_STORAGE_SHIM + html;
+}
+
+async function tryFetchTimed(url, opts, timeoutMs = 10000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res && (res.ok || res.status === 206)) return res;
+    return null;
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
 }
 
 export async function onRequest(context) {
@@ -120,94 +141,182 @@ export async function onRequest(context) {
   const renderHtml = url.searchParams.get("render") === "1" && (ext === ".html" || ext === ".htm");
   const rangeHeader = request.headers.get("Range");
 
-  // [perf-patch] Cache BOTH full GETs and Range (206) slices at the POP (206 stored as 200 + x-edge-orig-status)
-  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
-  const edgeCache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : "") + (rangeHeader ? (renderHtml ? "&" : "?") + "range=" + encodeURIComponent(rangeHeader) : ""));
-  const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
+  const reqHost = (request.headers.get("x-forwarded-host") || request.headers.get("host") || url.hostname || "")
+    .toLowerCase()
+    .split(":")[0];
+  const isCloudflareHost =
+    reqHost === "whueis.phoenixlab.cv" ||
+    reqHost.endsWith(".whueis.phoenixlab.cv") ||
+    reqHost === "shantu-eis.pages.dev" ||
+    reqHost.endsWith(".pages.dev");
+  const isChinaEdge = !isCloudflareHost || Boolean((request && request.eo) || (context && context.eo));
+  const isCloudflare = !isChinaEdge;
+
+  // 1. Edge POP Cache (Cloudflare `caches.default` OR Tencent EdgeOne Independent Cache via `eo.cacheKey`)
+  const canUseEdgeCache =
+    isPinnedSha && request.method === "GET" && (!rangeHeader || isChinaEdge) && !url.searchParams.has("probe");
+  const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
+  const cacheKeyUrlStr = `${url.origin}/f/${ref}/${cleanEncodedPath}${renderHtml ? "?render=1" : ""}`;
+  let cacheKey = null;
 
   if (canUseEdgeCache && edgeCache) {
     try {
+      cacheKey = isChinaEdge
+        ? new Request(cacheKeyUrlStr, {
+            method: "GET",
+            eo: { cacheKey: `eis-f-v3:${ref}:${cleanEncodedPath}${renderHtml ? ":r1" : ""}` },
+          })
+        : new Request(cacheKeyUrlStr, { method: "GET" });
       const hit = await edgeCache.match(cacheKey);
       if (hit) {
         const hitHeaders = new Headers(hit.headers);
-        const origStatus = Number(hitHeaders.get("x-edge-orig-status") || hit.status);
-        hitHeaders.delete("x-edge-orig-status");
-        return new Response(hit.body, { status: origStatus, headers: hitHeaders });
+        hitHeaders.set("X-EIS-Cache", "HIT");
+        hitHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
+        return new Response(hit.body, { status: hit.status, headers: hitHeaders });
       }
-    } catch {}
-  }
-
-  const upstreamUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${cleanEncodedPath}`;
-  const upstreamHeaders = new Headers();
-  upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-Edge/3.0");
-  if (rangeHeader) {
-    upstreamHeaders.set("Range", rangeHeader);
+    } catch {
+      cacheKey = null;
+    }
   }
 
   const ttl = isPinnedSha ? 31536000 : 3600;
-  const fetchOpts = {
-    method: request.method,
-    headers: upstreamHeaders,
-    redirect: "follow",
-    cf: {
-      cacheEverything: true,
-      cacheTtlByStatus: { "200-299": ttl, "400-499": 0, "500-599": 0 },
-    },
-  };
-
   let upstreamRes = null;
   let fellBackToMain = false;
-  try {
-    upstreamRes = await fetch(upstreamUrl, fetchOpts);
-  } catch {
-    upstreamRes = null;
-  }
+  let originTag = "gh";
 
-  if (!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) {
-    const jsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${cleanEncodedPath}`;
-    try {
-      const alt = await fetch(jsdUrl, fetchOpts);
-      if (alt.ok || alt.status === 206) upstreamRes = alt;
-    } catch {}
-  }
+  if (isChinaEdge) {
+    // ================= TENCENT EDGEONE CHINA MAINLAND FAST PATH =================
+    // Same-cloud Tencent EdgeOne China POP -> Tencent Cloud CNB China Mainland (~40-150ms, zero GFW!)
+    const cnHeaders = { "User-Agent": "WHU-EIS-EdgeOne-China/2.0" };
+    const cnOpts = { method: request.method, headers: cnHeaders, redirect: "follow" };
 
-  // Auto-fallback to `main` if a stale client asks for a newer file under an older commit SHA!
-  if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && isPinnedSha) {
-    const mainFetchOpts = {
-      ...fetchOpts,
-      cf: {
-        cacheEverything: true,
-        cacheTtlByStatus: { "200-299": 300, "400-499": 0, "500-599": 0 },
-      },
-    };
-    const mainRawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${cleanEncodedPath}`;
-    try {
-      const altMain = await fetch(mainRawUrl, mainFetchOpts);
-      if (altMain.ok || altMain.status === 206) {
-        upstreamRes = altMain;
+    upstreamRes = await tryFetchTimed(
+      `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${ref}/${cleanEncodedPath}`,
+      cnOpts,
+      9000
+    );
+    if (upstreamRes) {
+      originTag = "cnb-cn";
+    }
+
+    // If pinned SHA hasn't finished mirroring to CNB yet, immediately serve from CNB main!
+    if (!upstreamRes && isPinnedSha) {
+      upstreamRes = await tryFetchTimed(
+        `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/main/${cleanEncodedPath}`,
+        cnOpts,
+        9000
+      );
+      if (upstreamRes) {
+        originTag = "cnb-cn-main";
         fellBackToMain = true;
       }
-    } catch {}
-    if (!fellBackToMain) {
-      const mainJsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@main/${cleanEncodedPath}`;
-      try {
-        const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
-        if (altMainJsd.ok || altMainJsd.status === 206) {
-          upstreamRes = altMainJsd;
+    }
+
+    // Fallback to Fastly jsDelivr -> GitHub Raw only if CNB ever fails
+    if (!upstreamRes) {
+      const extHeaders = rangeHeader ? { ...cnHeaders, Range: rangeHeader } : cnHeaders;
+      const extOpts = { method: request.method, headers: extHeaders, redirect: "follow" };
+      upstreamRes = await tryFetchTimed(
+        `https://fastly.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${cleanEncodedPath}`,
+        extOpts,
+        8000
+      );
+      if (upstreamRes) originTag = "jsd-fallback";
+      if (!upstreamRes) {
+        upstreamRes = await tryFetchTimed(
+          `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${cleanEncodedPath}`,
+          extOpts,
+          10000
+        );
+        if (upstreamRes) originTag = "gh-fallback";
+      }
+      if (!upstreamRes && isPinnedSha) {
+        upstreamRes = await tryFetchTimed(
+          `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${cleanEncodedPath}`,
+          extOpts,
+          10000
+        );
+        if (upstreamRes) {
+          originTag = "gh-main-fallback";
           fellBackToMain = true;
+        }
+      }
+    }
+  } else {
+    // ================= CLOUDFLARE PAGES GLOBAL PATH =================
+    const upstreamUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${cleanEncodedPath}`;
+    const upstreamHeaders = new Headers();
+    upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-Edge/3.1");
+    if (rangeHeader) {
+      upstreamHeaders.set("Range", rangeHeader);
+    }
+
+    const fetchOpts = {
+      method: request.method,
+      headers: upstreamHeaders,
+      redirect: "follow",
+      cf: {
+        cacheEverything: true,
+        cacheTtlByStatus: { "200-299": ttl, "400-499": 0, "500-599": 0 },
+      },
+    };
+
+    try {
+      upstreamRes = await fetch(upstreamUrl, fetchOpts);
+    } catch {
+      upstreamRes = null;
+    }
+
+    if (!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) {
+      const jsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${cleanEncodedPath}`;
+      try {
+        const alt = await fetch(jsdUrl, fetchOpts);
+        if (alt.ok || alt.status === 206) {
+          upstreamRes = alt;
+          originTag = "jsd";
         }
       } catch {}
     }
-    if (!fellBackToMain) {
-      const mainCnbUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/main/${cleanEncodedPath}`;
+
+    if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && isPinnedSha) {
+      const mainFetchOpts = {
+        ...fetchOpts,
+        cf: {
+          cacheEverything: true,
+          cacheTtlByStatus: { "200-299": 300, "400-499": 0, "500-599": 0 },
+        },
+      };
+      const mainRawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${cleanEncodedPath}`;
       try {
-        const altCnb = await fetch(mainCnbUrl, mainFetchOpts);
-        if (altCnb.ok || altCnb.status === 206) {
-          upstreamRes = altCnb;
+        const altMain = await fetch(mainRawUrl, mainFetchOpts);
+        if (altMain.ok || altMain.status === 206) {
+          upstreamRes = altMain;
           fellBackToMain = true;
+          originTag = "gh-main";
         }
       } catch {}
+      if (!fellBackToMain) {
+        const mainJsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@main/${cleanEncodedPath}`;
+        try {
+          const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
+          if (altMainJsd.ok || altMainJsd.status === 206) {
+            upstreamRes = altMainJsd;
+            fellBackToMain = true;
+            originTag = "jsd-main";
+          }
+        } catch {}
+      }
+      if (!fellBackToMain) {
+        const mainCnbUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/main/${cleanEncodedPath}`;
+        try {
+          const altCnb = await fetch(mainCnbUrl, mainFetchOpts);
+          if (altCnb.ok || altCnb.status === 206) {
+            upstreamRes = altCnb;
+            fellBackToMain = true;
+            originTag = "cnb-fallback";
+          }
+        } catch {}
+      }
     }
   }
 
@@ -230,16 +339,23 @@ export async function onRequest(context) {
     : (MIME_BY_EXT[ext] || upstreamRes.headers.get("Content-Type") || "application/octet-stream");
 
   outHeaders.set("Content-Type", detectedMime);
-  outHeaders.set("Accept-Ranges", upstreamRes.headers.get("Accept-Ranges") || "bytes");
+  if (isChinaEdge) {
+    const upRanges = upstreamRes.headers.get("Accept-Ranges");
+    outHeaders.set("Accept-Ranges", upstreamRes.status === 206 || upRanges === "bytes" ? "bytes" : "none");
+  } else {
+    outHeaders.set("Accept-Ranges", upstreamRes.headers.get("Accept-Ranges") || "bytes");
+  }
   outHeaders.set(
     "Cache-Control",
     isPinnedSha && !fellBackToMain
       ? "public, max-age=31536000, s-maxage=31536000, immutable"
       : "public, max-age=300, s-maxage=300"
   );
+  outHeaders.set("X-EIS-Origin", originTag);
+  outHeaders.set("X-EIS-Cache", "MISS");
+  outHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
 
   if (renderHtml) {
-    // Isolate standalone rendered HTML notes from parent origin cookies/storage while allowing interactive scripts, forms & downloads
     outHeaders.set(
       "Content-Security-Policy",
       "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads"
@@ -270,15 +386,19 @@ export async function onRequest(context) {
     headers: outHeaders,
   });
 
-  if (canUseEdgeCache && !fellBackToMain && edgeCache && (response.status === 200 || response.status === 206)) {
+  const clBytes = Number(outHeaders.get("Content-Length") || "0");
+  const withinCacheCap = !clBytes || clBytes <= 20 * 1024 * 1024;
+  if (
+    canUseEdgeCache &&
+    !fellBackToMain &&
+    edgeCache &&
+    cacheKey &&
+    response.status === 200 &&
+    withinCacheCap &&
+    typeof context.waitUntil === "function"
+  ) {
     try {
-      let cacheable = response.clone();
-      if (response.status === 206) {
-        const h = new Headers(response.headers);
-        h.set("x-edge-orig-status", "206");
-        cacheable = new Response(response.clone().body, { status: 200, headers: h });
-      }
-      context.waitUntil(edgeCache.put(cacheKey, cacheable));
+      context.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => {}));
     } catch {}
   }
 

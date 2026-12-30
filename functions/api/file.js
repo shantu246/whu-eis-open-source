@@ -1,8 +1,9 @@
-// Cloudflare Pages Function: /api/file
-// Edge-cached proxy for WHU-EIS course files & Release assets
-// - Supports HTTP Range requests (206) for instant PDF.js page-by-page streaming
-// - Sets Content-Disposition: attachment with UTF-8 filename for reliable mobile downloads
-// - Strictly scoped to shantu246/whu-eis-open-source
+// Unified Edge Function: /api/file
+// Auto-adapts to BOTH Tencent EdgeOne Pages (China Mainland) AND Cloudflare Pages (Global):
+// - Regular & 73 large Release downloads (`dl=1`): instant 302 redirect to Tencent Cloud CNB China Mainland
+// - Live `contributors.json` & inline requests:
+//   * On Tencent EdgeOne China Mainland (!request.cf): Tencent Cloud CNB primary + EdgeOne POP Cache (~50-150ms!)
+//   * On Cloudflare Pages (request.cf): raw.githubusercontent.com primary + jsDelivr/CNB fallbacks
 
 const OWNER = "shantu246";
 const REPO = "whu-eis-open-source";
@@ -45,7 +46,8 @@ function corsHeaders() {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
-    "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type",
+    "Access-Control-Expose-Headers":
+      "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-EIS-Origin, X-EIS-Cache, X-EIS-Runtime",
   };
 }
 
@@ -68,6 +70,20 @@ function sanitizeAsciiFallback(name) {
   return (ascii || "whu-eis-file") + (ext || "");
 }
 
+async function tryFetchTimed(url, opts, timeoutMs = 9000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res && (res.ok || res.status === 206)) return res;
+    return null;
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
 export async function onRequest(context) {
   const { request } = context;
 
@@ -84,7 +100,20 @@ export async function onRequest(context) {
   const isDownload = url.searchParams.get("dl") === "1";
   const customName = url.searchParams.get("name");
   const rawRef = url.searchParams.get("ref") || "";
-  const ref = /^[0-9a-f]{7,40}$/i.test(rawRef) ? rawRef : BRANCH;
+  const isPinnedSha = /^[0-9a-f]{7,40}$/i.test(rawRef);
+  const ref = isPinnedSha ? rawRef : BRANCH;
+
+  const reqHost = (request.headers.get("x-forwarded-host") || request.headers.get("host") || url.hostname || "")
+    .toLowerCase()
+    .split(":")[0];
+  const isCloudflareHost =
+    reqHost === "whueis.phoenixlab.cv" ||
+    reqHost.endsWith(".whueis.phoenixlab.cv") ||
+    reqHost === "shantu-eis.pages.dev" ||
+    reqHost.endsWith(".pages.dev");
+  const isChinaEdge = !isCloudflareHost || Boolean((request && request.eo) || (context && context.eo));
+  const isCloudflare = !isChinaEdge;
+  const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
 
   let upstreamUrl = "";
   let fileName = "file";
@@ -93,8 +122,7 @@ export async function onRequest(context) {
     if (relPath.includes("..") || relPath.startsWith("/") || relPath.includes("\\")) {
       return new Response("Invalid path", { status: 400, headers: corsHeaders() });
     }
-    // Direct Tencent Cloud China Mainland (CNB) fast-download redirect for regular files
-    // Keeps /api/file audit logs intact while streaming full file bytes directly from CNB Mainland CDN!
+    // Instant Tencent Cloud China Mainland (CNB) fast-download redirect for regular files
     if (isDownload && relPath !== "contributors.json" && url.searchParams.get("src") !== "gh") {
       const cnbDlUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encodePathSegments(relPath)}?download=true`;
       return new Response(null, {
@@ -113,114 +141,223 @@ export async function onRequest(context) {
       return new Response("Invalid release asset", { status: 400, headers: corsHeaders() });
     }
     // Smart China Mainland CNB Releases direct download for 100MB+ large textbook packs!
-    // Edge-cached HEAD probe verifies availability on CNB before redirecting 302; falls back seamlessly to GitHub Releases if still syncing.
     if (isDownload && url.searchParams.get("src") !== "gh") {
       const cnbRelUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/releases/download/${RELEASE_TAG}/${encodeURIComponent(releaseAsset)}`;
-      try {
-        const probeCtrl = new AbortController();
-        const probeTimer = setTimeout(() => probeCtrl.abort(), 1800);
-        const headRes = await fetch(cnbRelUrl, {
-          method: "HEAD",
-          redirect: "manual",
-          signal: probeCtrl.signal,
-          headers: { "User-Agent": "WHU-EIS-OpenCourseware-Edge/1.0" },
-          cf: {
-            cacheEverything: true,
-            cacheTtlByStatus: { "200-399": 604800, "400-499": 300, "500-599": 60 },
+      const relProbeKey =
+        isChinaEdge && edgeCache
+          ? new Request(`${url.origin}/__cnb_rel_ok/${encodeURIComponent(releaseAsset)}`, {
+              method: "GET",
+              eo: { cacheKey: `eis-rel-ok-v1:${releaseAsset}` },
+            })
+          : null;
+
+      let cnbReady = false;
+      if (relProbeKey && edgeCache) {
+        try {
+          const cachedOk = await edgeCache.match(relProbeKey);
+          if (cachedOk) cnbReady = true;
+        } catch {}
+      }
+
+      if (!cnbReady) {
+        try {
+          const probeCtrl = new AbortController();
+          const probeTimer = setTimeout(() => probeCtrl.abort(), 1800);
+          const headOpts = {
+            method: "HEAD",
+            redirect: "manual",
+            signal: probeCtrl.signal,
+            headers: { "User-Agent": "WHU-EIS-OpenCourseware-Edge/2.0" },
+          };
+          if (isCloudflare) {
+            headOpts.cf = {
+              cacheEverything: true,
+              cacheTtlByStatus: { "200-399": 604800, "400-499": 300, "500-599": 60 },
+            };
+          }
+          const headRes = await fetch(cnbRelUrl, headOpts);
+          clearTimeout(probeTimer);
+          if (headRes.ok || (headRes.status >= 300 && headRes.status < 400)) {
+            cnbReady = true;
+            if (relProbeKey && edgeCache && typeof context.waitUntil === "function") {
+              try {
+                context.waitUntil(
+                  edgeCache
+                    .put(relProbeKey, new Response("1", { headers: { "Cache-Control": "public, s-maxage=604800" } }))
+                    .catch(() => {})
+                );
+              } catch {}
+            }
+          }
+        } catch {}
+      }
+
+      if (cnbReady) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            ...corsHeaders(),
+            Location: cnbRelUrl,
+            "Cache-Control": "no-store",
           },
         });
-        clearTimeout(probeTimer);
-        if (headRes.ok || (headRes.status >= 300 && headRes.status < 400)) {
-          return new Response(null, {
-            status: 302,
-            headers: {
-              ...corsHeaders(),
-              Location: cnbRelUrl,
-              "Cache-Control": "no-store",
-            },
-          });
-        }
-      } catch {}
+      }
     }
-    upstreamUrl = `https://github.com/${OWNER}/${REPO}/releases/download/${RELEASE_TAG}/${encodeURIComponent(releaseAsset)}`;
+    const ghRelUrl = `https://github.com/${OWNER}/${REPO}/releases/download/${RELEASE_TAG}/${encodeURIComponent(releaseAsset)}`;
+    if (isDownload) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          ...corsHeaders(),
+          Location: ghRelUrl,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    upstreamUrl = ghRelUrl;
     fileName = customName || releaseAsset;
   } else {
     return new Response("Missing path or release parameter", { status: 400, headers: corsHeaders() });
   }
 
-  const upstreamHeaders = new Headers();
-  upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-Edge/1.0");
-  const rangeHeader = request.headers.get("Range");
-  if (rangeHeader) {
-    upstreamHeaders.set("Range", rangeHeader);
-  }
-
   const isLiveMeta = relPath === "contributors.json";
-  const isPinnedSha = /^[0-9a-f]{7,40}$/i.test(rawRef);
   const okTtl = isLiveMeta ? 60 : (isPinnedSha ? 31536000 : 86400);
-  const fetchOpts = {
-    method: request.method,
-    headers: upstreamHeaders,
-    redirect: "follow",
-    cf: {
-      cacheEverything: true,
-      cacheTtlByStatus: { "200-299": okTtl, "400-499": 0, "500-599": 0 },
-    },
-  };
+  const rangeHeader = request.headers.get("Range");
+
+  // EdgeOne POP Cache for inline GETs (`contributors.json` 60s, pinned files 1y)
+  let eoCacheReq = null;
+  if (isChinaEdge && edgeCache && relPath && request.method === "GET" && !isDownload && !rangeHeader) {
+    try {
+      eoCacheReq = new Request(`${url.origin}/api/file?path=${encodeURIComponent(relPath)}&ref=${isLiveMeta ? BRANCH : ref}`, {
+        method: "GET",
+        eo: { cacheKey: `eis-api-v2:${isLiveMeta ? BRANCH : ref}:${relPath}` },
+      });
+      const hit = await edgeCache.match(eoCacheReq);
+      if (hit) {
+        const hitHeaders = new Headers(hit.headers);
+        hitHeaders.set("X-EIS-Cache", "HIT");
+        hitHeaders.set("X-EIS-Runtime", "eo-cn");
+        return new Response(hit.body, { status: hit.status, headers: hitHeaders });
+      }
+    } catch {
+      eoCacheReq = null;
+    }
+  }
 
   let upstreamRes = null;
   let fellBackToMain = false;
-  try {
-    upstreamRes = await fetch(upstreamUrl, fetchOpts);
-  } catch {
-    upstreamRes = null;
-  }
+  let originTag = "gh";
 
-  // Fallback to jsDelivr if raw.githubusercontent.com failed or returned 404/5xx
-  if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && relPath) {
-    const jsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${encodePathSegments(relPath)}`;
-    try {
-      const alt = await fetch(jsdUrl, fetchOpts);
-      if (alt.ok || alt.status === 206) upstreamRes = alt;
-    } catch {}
-  }
-
-  // If a stale client requested a newly added file using an older commit SHA, auto-fallback to `main`!
-  if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && relPath && isPinnedSha) {
-    const mainFetchOpts = {
-      ...fetchOpts,
-      cf: {
-        cacheEverything: true,
-        cacheTtlByStatus: { "200-299": 300, "400-499": 0, "500-599": 0 },
-      },
+  if (isChinaEdge && relPath) {
+    // Same-cloud Tencent Cloud China Mainland CNB primary (~50-150ms!)
+    const encoded = encodePathSegments(relPath);
+    const cnOpts = {
+      method: request.method,
+      headers: { "User-Agent": "WHU-EIS-EdgeOne-China/2.0" },
+      redirect: "follow",
     };
-    const mainRawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${encodePathSegments(relPath)}`;
-    try {
-      const altMain = await fetch(mainRawUrl, mainFetchOpts);
-      if (altMain.ok || altMain.status === 206) {
-        upstreamRes = altMain;
+    upstreamRes = await tryFetchTimed(
+      `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${isLiveMeta ? BRANCH : ref}/${encoded}`,
+      cnOpts,
+      8000
+    );
+    if (upstreamRes) originTag = "cnb-cn";
+    if (!upstreamRes && isPinnedSha && !isLiveMeta) {
+      upstreamRes = await tryFetchTimed(
+        `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encoded}`,
+        cnOpts,
+        8000
+      );
+      if (upstreamRes) {
+        originTag = "cnb-cn-main";
         fellBackToMain = true;
       }
-    } catch {}
-    if (!fellBackToMain) {
-      const mainJsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/${encodePathSegments(relPath)}`;
+    }
+    if (!upstreamRes) {
+      upstreamRes = await tryFetchTimed(
+        `https://raw.githubusercontent.com/${OWNER}/${REPO}/${isLiveMeta ? BRANCH : ref}/${encoded}`,
+        cnOpts,
+        10000
+      );
+      if (upstreamRes) originTag = "gh-fallback";
+    }
+  } else {
+    const upstreamHeaders = new Headers();
+    upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-Edge/2.0");
+    if (rangeHeader) {
+      upstreamHeaders.set("Range", rangeHeader);
+    }
+
+    const fetchOpts = {
+      method: request.method,
+      headers: upstreamHeaders,
+      redirect: "follow",
+    };
+    if (isCloudflare) {
+      fetchOpts.cf = {
+        cacheEverything: true,
+        cacheTtlByStatus: { "200-299": okTtl, "400-499": 0, "500-599": 0 },
+      };
+    }
+
+    try {
+      upstreamRes = await fetch(upstreamUrl, fetchOpts);
+    } catch {
+      upstreamRes = null;
+    }
+
+    if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && relPath) {
+      const jsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${encodePathSegments(relPath)}`;
       try {
-        const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
-        if (altMainJsd.ok || altMainJsd.status === 206) {
-          upstreamRes = altMainJsd;
-          fellBackToMain = true;
+        const alt = await fetch(jsdUrl, fetchOpts);
+        if (alt.ok || alt.status === 206) {
+          upstreamRes = alt;
+          originTag = "jsd";
         }
       } catch {}
     }
-    if (!fellBackToMain) {
-      const cnbFallbackUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encodePathSegments(relPath)}`;
+
+    if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && relPath && isPinnedSha) {
+      const mainFetchOpts = {
+        ...fetchOpts,
+      };
+      if (isCloudflare) {
+        mainFetchOpts.cf = {
+          cacheEverything: true,
+          cacheTtlByStatus: { "200-299": 300, "400-499": 0, "500-599": 0 },
+        };
+      }
+      const mainRawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${encodePathSegments(relPath)}`;
       try {
-        const altCnb = await fetch(cnbFallbackUrl, mainFetchOpts);
-        if (altCnb.ok || altCnb.status === 206) {
-          upstreamRes = altCnb;
+        const altMain = await fetch(mainRawUrl, mainFetchOpts);
+        if (altMain.ok || altMain.status === 206) {
+          upstreamRes = altMain;
           fellBackToMain = true;
+          originTag = "gh-main";
         }
       } catch {}
+      if (!fellBackToMain) {
+        const mainJsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/${encodePathSegments(relPath)}`;
+        try {
+          const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
+          if (altMainJsd.ok || altMainJsd.status === 206) {
+            upstreamRes = altMainJsd;
+            fellBackToMain = true;
+            originTag = "jsd-main";
+          }
+        } catch {}
+      }
+      if (!fellBackToMain) {
+        const cnbFallbackUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encodePathSegments(relPath)}`;
+        try {
+          const altCnb = await fetch(cnbFallbackUrl, mainFetchOpts);
+          if (altCnb.ok || altCnb.status === 206) {
+            upstreamRes = altCnb;
+            fellBackToMain = true;
+            originTag = "cnb-fallback";
+          }
+        } catch {}
+      }
     }
   }
 
@@ -243,7 +380,12 @@ export async function onRequest(context) {
   const detectedMime = MIME_BY_EXT[ext] || upstreamRes.headers.get("Content-Type") || "application/octet-stream";
 
   outHeaders.set("Content-Type", isDownload ? "application/octet-stream" : detectedMime);
-  outHeaders.set("Accept-Ranges", upstreamRes.headers.get("Accept-Ranges") || "bytes");
+  if (isChinaEdge) {
+    const upRanges = upstreamRes.headers.get("Accept-Ranges");
+    outHeaders.set("Accept-Ranges", upstreamRes.status === 206 || upRanges === "bytes" ? "bytes" : "none");
+  } else {
+    outHeaders.set("Accept-Ranges", upstreamRes.headers.get("Accept-Ranges") || "bytes");
+  }
   const respTtl = fellBackToMain ? 300 : okTtl;
   outHeaders.set(
     "Cache-Control",
@@ -251,6 +393,9 @@ export async function onRequest(context) {
       ? `public, max-age=${respTtl}, s-maxage=${respTtl}, immutable`
       : `public, max-age=${respTtl}, s-maxage=${respTtl}`
   );
+  outHeaders.set("X-EIS-Origin", originTag);
+  outHeaders.set("X-EIS-Cache", "MISS");
+  outHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
 
   for (const h of ["Content-Length", "Content-Range", "ETag", "Last-Modified"]) {
     const val = upstreamRes.headers.get(h);
@@ -265,8 +410,19 @@ export async function onRequest(context) {
     outHeaders.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`);
   }
 
-  return new Response(request.method === "HEAD" ? null : upstreamRes.body, {
+  const response = new Response(request.method === "HEAD" ? null : upstreamRes.body, {
     status: upstreamRes.status,
     headers: outHeaders,
   });
+
+  if (eoCacheReq && edgeCache && response.status === 200 && !fellBackToMain && typeof context.waitUntil === "function") {
+    const clBytes = Number(outHeaders.get("Content-Length") || "0");
+    if (!clBytes || clBytes <= 10 * 1024 * 1024) {
+      try {
+        context.waitUntil(edgeCache.put(eoCacheReq, response.clone()).catch(() => {}));
+      } catch {}
+    }
+  }
+
+  return response;
 }

@@ -5,7 +5,7 @@
 // - Cache-First LRU (max 25 files, <=12MB each) for immutable pinned-SHA course files (PDF/DOCX/Images/MD)
 // - Passes HTTP Range (206), dl=1 downloads, probes, Office Online & Giscus straight through
 
-const SHELL_CACHE = "whu-eis-shell-v69";
+const SHELL_CACHE = "whu-eis-shell-v73";
 const FILES_CACHE = "whu-eis-files-v47";
 const MAX_CACHED_FILES = 50;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -14,9 +14,9 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const PRECACHE_URLS = [
   "./",
   "./index.html",
-  "./styles.css?v=69",
-  "./app.js?v=69",
-  "./data/contributors.json?v=69",
+  "./styles.css?v=73",
+  "./app.js?v=73",
+  "./data/contributors.json?v=73",
   "./assets/hero-banner.webp",
 ];
 
@@ -46,6 +46,7 @@ function isPinnedCourseFile(url) {
     (url.origin === self.location.origin ||
       url.origin === "https://whueis.phoenixlab.cv" ||
       url.origin === "https://www.whueis.phoenixlab.cv" ||
+      url.origin === "https://whu-eis-open-source.tsinbei.cn" ||
       url.origin === "https://whueis.dotuli.com" ||
       url.origin === "https://shantu-eis.pages.dev") &&
     /^\/f\/[0-9a-f]{7,40}\//i.test(url.pathname)
