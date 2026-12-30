@@ -45,67 +45,72 @@
 
 <table>
   <tr>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/afterRain-2005">
         <img src="https://github.com/afterRain-2005.png?size=128" width="64" height="64" alt="afterRain-2005" /><br />
         <sub><b>afterRain</b></sub>
       </a><br />
       <sub><a href="https://diveintoeis.github.io">DiveIntoEIS</a></sub>
     </td>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/wweiyi2004">
         <img src="https://github.com/wweiyi2004.png?size=128" width="64" height="64" alt="wweiyi2004" /><br />
         <sub><b>wweiyi</b></sub>
       </a><br />
       <sub><a href="https://github.com/wweiyi2004/whu-eis-ai-materials">AI 试点班资料</a></sub>
     </td>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/relie-711">
         <img src="./assets/avatars/khg6djmzk6-png.jpg" width="64" height="64" alt="relie-711" /><br />
         <sub><b>relie-</b></sub>
       </a>
     </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/Hetu-108">
         <img src="https://github.com/Hetu-108.png?size=128" width="64" height="64" alt="Hetu-108" /><br />
         <sub><b>麻花</b></sub>
       </a>
     </td>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/dandelion096">
         <img src="https://github.com/dandelion096.png?size=128" width="64" height="64" alt="dandelion096" /><br />
         <sub><b>dandelion096</b></sub>
       </a>
     </td>
-    <td align="center" valign="top" width="144">
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/gogelashvilishushanik-commits">
         <img src="./assets/avatars/gogelashvilishushanik-commits.jpg" width="64" height="64" alt="gogelashvilishushanik-commits" /><br />
         <sub><b>神圣的资本家</b></sub>
       </a>
     </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/Tr623567">
-        <img src="https://github.com/Tr623567.png?size=128" width="64" height="64" alt="Tr623567" /><br />
+        <img src="./assets/avatars/Tr623567.png" width="64" height="64" alt="Tr623567" /><br />
         <sub><b>JOTr</b></sub>
       </a>
     </td>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/shantu246">
-        <img src="https://github.com/shantu246.png?size=128" width="64" height="64" alt="shantu246" /><br />
+        <img src="./assets/avatars/shantu246.jpg" width="64" height="64" alt="shantu246" /><br />
         <sub><b>shantu246</b></sub>
       </a><br />
       <sub><a href="https://whueis.dotuli.com">网页站点维护者</a></sub>
     </td>
-    <td align="center" valign="top" width="144">
+    <td align="center" valign="top" width="136">
       <a href="https://github.com/HsukqiLee">
         <img src="./assets/avatars/HsukqiLee.jpg" width="64" height="64" alt="HsukqiLee" /><br />
         <sub><b>Hsukqi Lee</b></sub>
       </a><br />
       <sub><a href="https://whu-eis-open-source.tsinbei.cn/">站点维护者</a> · <a href="https://www.whu.sb">珞家创建人</a></sub>
+    </td>
+    <td align="center" valign="top" width="136">
+      <a href="https://github.com/PoissonSpot">
+        <img src="./assets/avatars/PoissonSpot.png" width="64" height="64" alt="PoissonSpot" /><br />
+        <sub><b>PoissonSpot</b></sub>
+      </a><br />
+      <sub>2014级 · 学习心得整理</sub>
     </td>
   </tr>
 </table>
