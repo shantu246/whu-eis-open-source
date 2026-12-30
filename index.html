@@ -8,14 +8,13 @@
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=9" />
   <link rel="preconnect" href="https://whu-eis-open-source.tsinbei.cn" crossorigin />
   <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin />
-  <link rel="preconnect" href="https://whueis.phoenixlab.cv" crossorigin />
   <link rel="preconnect" href="https://cnb.cool" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="dns-prefetch" href="https://fastly.jsdelivr.net" />
   <link rel="dns-prefetch" href="https://view.officeapps.live.com" />
   <link rel="preload" as="image" href="./assets/hero-banner.webp" type="image/webp" fetchpriority="high" />
-  <link rel="stylesheet" href="./styles.css?v=73" />
-  <link rel="preload" as="script" href="./app.js?v=73" />
+  <link rel="stylesheet" href="./styles.css?v=79" />
+  <link rel="preload" as="script" href="./app.js?v=79" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -55,6 +54,7 @@
         <div class="search-box">
           <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input id="globalSearch" type="search" placeholder="搜课程、真题、课件、笔记、实验…" autocomplete="off" />
+          <button id="searchClearBtn" type="button" class="search-clear-btn hidden" aria-label="清空搜索" title="清空搜索">✕</button>
           <kbd class="kbd-tag">/</kbd>
         </div>
         <div id="searchDropdown" class="search-dropdown hidden" role="listbox"></div>
@@ -139,7 +139,7 @@
           </span>
           <button id="pdfNext" type="button" class="ctrl-btn" title="下一页">▶</button>
           <button id="pdfZoomOut" type="button" class="ctrl-btn" title="缩小">−</button>
-          <span id="pdfZoomLabel" class="zoom-pill">100%</span>
+          <button id="pdfZoomLabel" type="button" class="zoom-pill zoom-reset-btn" title="点击重置适配页宽">100%</button>
           <button id="pdfZoomIn" type="button" class="ctrl-btn" title="放大">+</button>
           <button id="pdfThumbBtn" type="button" class="ctrl-btn" title="展开或收起多页缩略图预览">📑 预览</button>
           <button id="pdfModeBtn" type="button" class="ctrl-btn mode-btn active" title="切换上下滚动或单页模式">滚动</button>
@@ -167,6 +167,6 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Deferred main bundle; PDF.js & docx-preview lazy-loaded on idle/demand -->
-  <script src="./app.js?v=73" defer></script>
+  <script src="./app.js?v=79" defer></script>
 </body>
 </html>

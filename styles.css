@@ -271,6 +271,28 @@ button:active:not(:disabled),
   font-weight: 600;
 }
 
+.search-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: #FFF1F6;
+  color: var(--ink-strong);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s var(--spring), background 0.14s;
+}
+
+.search-clear-btn:hover {
+  background: #FFD6E5;
+  transform: scale(1.06);
+}
+
 .kbd-tag {
   background: #FFE4EE;
   color: var(--zb-ink);
@@ -294,7 +316,7 @@ button:active:not(:disabled),
   border-radius: 20px;
   box-shadow: 0 10px 0 var(--shadow-soft), 0 18px 34px rgba(34, 28, 53, 0.14);
   padding: 10px;
-  z-index: 60;
+  z-index: 65;
 }
 
 .sr-group-title {
@@ -323,10 +345,64 @@ button:active:not(:disabled),
   transition: background 0.14s, border-color 0.14s, transform 0.16s var(--spring);
 }
 
-.sr-item:hover {
+.sr-item:hover,
+.sr-item.is-active {
   background: #FFF4F8;
   border-color: var(--border);
   transform: translateX(3px);
+}
+
+.cat-filter-btn {
+  cursor: pointer;
+  transition: transform 0.14s var(--spring), box-shadow 0.14s, opacity 0.14s;
+}
+
+.cat-filter-btn:hover {
+  transform: translateY(-1px);
+}
+
+.cat-filter-btn.is-active {
+  box-shadow: 0 0 0 2.5px #241E38;
+  transform: translateY(-1px);
+}
+
+.cat-filter-btn.is-dim {
+  opacity: 0.48;
+}
+
+.mini-course-chip.is-dimmed {
+  opacity: 0.24;
+  transform: scale(0.97);
+}
+
+.zoom-reset-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s var(--spring), background 0.14s;
+}
+
+.zoom-reset-btn:hover {
+  background: #FFE4EE;
+  transform: translateY(-1px);
+}
+
+.docx-math-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto 12px;
+  padding: 10px 14px;
+  background: #FFF7E6;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-strong);
+  box-shadow: 0 3px 0 var(--shadow-soft);
 }
 
 .sr-name {
@@ -2437,6 +2513,14 @@ a.profile-course-link:hover {
   flex-shrink: 0;
 }
 
+.file-left.is-clickable {
+  cursor: pointer;
+}
+
+.file-left.is-clickable:hover .file-title {
+  color: #BE123C;
+}
+
 .act-btn {
   display: inline-flex;
   align-items: center;
@@ -2494,6 +2578,21 @@ a.profile-course-link:hover {
 /* ================= Giscus Review Card ================= */
 .giscus-card {
   scroll-margin-top: 92px;
+  isolation: isolate;
+}
+
+#giscusMount {
+  background: #FFFFFF;
+  color-scheme: light;
+  border-radius: 14px;
+  min-height: 180px;
+  overflow: hidden;
+}
+
+.giscus-card iframe,
+.giscus-frame {
+  background: #FFFFFF;
+  color-scheme: light;
 }
 
 html.modal-open,
