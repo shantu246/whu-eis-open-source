@@ -84,6 +84,67 @@ async function tryFetchTimed(url, opts, timeoutMs = 9000) {
   }
 }
 
+// Strict 0ms out-of-band EdgeOne audit hook (runs inside context.waitUntil AFTER response return)
+function scheduleAuditLog(context, request, isChinaEdge, info) {
+  try {
+    if (!isChinaEdge || !context || typeof context.waitUntil !== "function") return;
+    const env = context.env || {};
+    const auditUrl = env.AUDIT_URL || env.AUDIT_INGEST_URL || "";
+    const auditToken = env.AUDIT_TOKEN || env.AUDIT_INGEST_TOKEN || "";
+    if (!auditUrl || !auditToken) return;
+    if ((request.method || "GET").toUpperCase() !== "GET") return;
+
+    const eo = (request && request.eo) || (context && context.eo) || {};
+    const geo = eo.geo || {};
+    const xff = request.headers.get("x-forwarded-for") || "";
+    const clientIp = (
+      request.headers.get("eo-connecting-ip") ||
+      (xff ? xff.split(",")[0].trim() : "") ||
+      request.headers.get("x-real-ip") ||
+      eo.clientIp ||
+      ""
+    ).trim();
+    if (!clientIp) return;
+
+    const payload = JSON.stringify({
+      host: info.host || "",
+      method: "GET",
+      ip: clientIp,
+      path: info.path || "/",
+      query: info.query || "",
+      status: Number(info.status || 200),
+      bytes: Number(info.bytes || 0),
+      ua: (request.headers.get("user-agent") || "").slice(0, 300),
+      referer: (request.headers.get("referer") || "").slice(0, 300),
+      country: String(geo.countryCodeAlpha2 || geo.countryCode || "").toUpperCase().slice(0, 16),
+      region: String(geo.regionName || geo.regionCode || geo.cityName || "").slice(0, 24),
+      asn: String(geo.asn || "").slice(0, 32),
+      cache_status: String(info.cacheStatus || "").slice(0, 24),
+      ts: Math.floor(Date.now() / 1000),
+    });
+
+    context.waitUntil(
+      (async () => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2500);
+        try {
+          await fetch(auditUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Ingest-Secret": auditToken,
+            },
+            body: payload,
+            signal: ctrl.signal,
+          });
+        } catch {} finally {
+          clearTimeout(timer);
+        }
+      })()
+    );
+  } catch {}
+}
+
 export async function onRequest(context) {
   const { request } = context;
 
@@ -125,6 +186,14 @@ export async function onRequest(context) {
     // Instant Tencent Cloud China Mainland (CNB) fast-download redirect for regular files
     if (isDownload && relPath !== "contributors.json" && url.searchParams.get("src") !== "gh") {
       const cnbDlUrl = `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${BRANCH}/${encodePathSegments(relPath)}?download=true`;
+      scheduleAuditLog(context, request, isChinaEdge, {
+        host: reqHost,
+        path: "/api/file",
+        query: url.search.slice(1),
+        status: 302,
+        bytes: 0,
+        cacheStatus: "CNB-302",
+      });
       return new Response(null, {
         status: 302,
         headers: {
@@ -193,6 +262,14 @@ export async function onRequest(context) {
       }
 
       if (cnbReady) {
+        scheduleAuditLog(context, request, isChinaEdge, {
+          host: reqHost,
+          path: "/api/file",
+          query: url.search.slice(1),
+          status: 302,
+          bytes: 0,
+          cacheStatus: "CNB-302",
+        });
         return new Response(null, {
           status: 302,
           headers: {
@@ -205,6 +282,14 @@ export async function onRequest(context) {
     }
     const ghRelUrl = `https://github.com/${OWNER}/${REPO}/releases/download/${RELEASE_TAG}/${encodeURIComponent(releaseAsset)}`;
     if (isDownload) {
+      scheduleAuditLog(context, request, isChinaEdge, {
+        host: reqHost,
+        path: "/api/file",
+        query: url.search.slice(1),
+        status: 302,
+        bytes: 0,
+        cacheStatus: "GH-302",
+      });
       return new Response(null, {
         status: 302,
         headers: {
@@ -237,6 +322,14 @@ export async function onRequest(context) {
         const hitHeaders = new Headers(hit.headers);
         hitHeaders.set("X-EIS-Cache", "HIT");
         hitHeaders.set("X-EIS-Runtime", "eo-cn");
+        scheduleAuditLog(context, request, isChinaEdge, {
+          host: reqHost,
+          path: isLiveMeta ? "/" : "/api/file",
+          query: isLiveMeta ? "" : url.search.slice(1),
+          status: hit.status,
+          bytes: isLiveMeta ? 0 : Number(hitHeaders.get("Content-Length") || "0"),
+          cacheStatus: "HIT",
+        });
         return new Response(hit.body, { status: hit.status, headers: hitHeaders });
       }
     } catch {
@@ -415,14 +508,23 @@ export async function onRequest(context) {
     headers: outHeaders,
   });
 
+  const clBytes = Number(outHeaders.get("Content-Length") || "0");
   if (eoCacheReq && edgeCache && response.status === 200 && !fellBackToMain && typeof context.waitUntil === "function") {
-    const clBytes = Number(outHeaders.get("Content-Length") || "0");
     if (!clBytes || clBytes <= 10 * 1024 * 1024) {
       try {
         context.waitUntil(edgeCache.put(eoCacheReq, response.clone()).catch(() => {}));
       } catch {}
     }
   }
+
+  scheduleAuditLog(context, request, isChinaEdge, {
+    host: reqHost,
+    path: isLiveMeta && !isDownload ? "/" : "/api/file",
+    query: isLiveMeta && !isDownload ? "" : url.search.slice(1),
+    status: response.status,
+    bytes: isLiveMeta && !isDownload ? 0 : clBytes,
+    cacheStatus: "MISS",
+  });
 
   return response;
 }

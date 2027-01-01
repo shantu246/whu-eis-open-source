@@ -121,6 +121,71 @@ async function tryFetchTimed(url, opts, timeoutMs = 10000) {
   }
 }
 
+// Strict 0ms out-of-band EdgeOne audit hook (runs strictly inside context.waitUntil AFTER response return;
+// reads endpoint & secret exclusively from runtime env vars so zero monitor URLs or secrets exist in public code!)
+function scheduleAuditLog(context, request, isChinaEdge, info) {
+  try {
+    if (!isChinaEdge || !context || typeof context.waitUntil !== "function") return;
+    const env = context.env || {};
+    const auditUrl = env.AUDIT_URL || env.AUDIT_INGEST_URL || "";
+    const auditToken = env.AUDIT_TOKEN || env.AUDIT_INGEST_TOKEN || "";
+    if (!auditUrl || !auditToken) return;
+    if ((request.method || "GET").toUpperCase() !== "GET") return;
+
+    const range = request.headers.get("Range") || "";
+    if (range && !/^bytes=0-/i.test(range.trim())) return;
+
+    const eo = (request && request.eo) || (context && context.eo) || {};
+    const geo = eo.geo || {};
+    const xff = request.headers.get("x-forwarded-for") || "";
+    const clientIp = (
+      request.headers.get("eo-connecting-ip") ||
+      (xff ? xff.split(",")[0].trim() : "") ||
+      request.headers.get("x-real-ip") ||
+      eo.clientIp ||
+      ""
+    ).trim();
+    if (!clientIp) return;
+
+    const payload = JSON.stringify({
+      host: info.host || "",
+      method: "GET",
+      ip: clientIp,
+      path: info.path || "/",
+      query: info.query || "",
+      status: Number(info.status || 200),
+      bytes: Number(info.bytes || 0),
+      ua: (request.headers.get("user-agent") || "").slice(0, 300),
+      referer: (request.headers.get("referer") || "").slice(0, 300),
+      country: String(geo.countryCodeAlpha2 || geo.countryCode || "").toUpperCase().slice(0, 16),
+      region: String(geo.regionName || geo.regionCode || geo.cityName || "").slice(0, 24),
+      asn: String(geo.asn || "").slice(0, 32),
+      cache_status: String(info.cacheStatus || "").slice(0, 24),
+      ts: Math.floor(Date.now() / 1000),
+    });
+
+    context.waitUntil(
+      (async () => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2500);
+        try {
+          await fetch(auditUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Ingest-Secret": auditToken,
+            },
+            body: payload,
+            signal: ctrl.signal,
+          });
+        } catch {} finally {
+          clearTimeout(timer);
+        }
+      })()
+    );
+  } catch {}
+}
+
 export async function onRequest(context) {
   const { request } = context;
 
@@ -173,6 +238,18 @@ export async function onRequest(context) {
     reqHost.endsWith(".pages.dev");
   const isChinaEdge = !isCloudflareHost || Boolean((request && request.eo) || (context && context.eo));
   const isCloudflare = !isChinaEdge;
+  const isProbeReq = url.searchParams.get("probe") === "1";
+  const emitAudit = (status, bytes, cacheStatus) => {
+    if (isProbeReq) return;
+    scheduleAuditLog(context, request, isChinaEdge, {
+      host: reqHost,
+      path: url.pathname,
+      query: url.search.slice(1),
+      status,
+      bytes,
+      cacheStatus,
+    });
+  };
 
   // 1. Edge POP Cache (Cloudflare `caches.default` OR Tencent EdgeOne Independent Cache via `eo.cacheKey`)
   // Supports GET + HEAD cache hits AND true HTTP 206 Partial Content byte-range slicing on EdgeOne POP HIT!
@@ -221,11 +298,13 @@ export async function onRequest(context) {
                   hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
                   hitHeaders.set("Content-Length", String(sliceLen));
                   hitHeaders.set("X-EIS-Range", "blob-slice");
+                  emitAudit(206, totalLen, "HIT");
                   return new Response(blob.slice(rng.start, rng.end + 1), {
                     status: 206,
                     headers: hitHeaders,
                   });
                 }
+                emitAudit(200, totalLen, "HIT");
                 return new Response(blob, { status: 200, headers: hitHeaders });
               }
               const ab = await hit.arrayBuffer();
@@ -238,22 +317,26 @@ export async function onRequest(context) {
                 hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
                 hitHeaders.set("Content-Length", String(sliceLen));
                 hitHeaders.set("X-EIS-Range", "ab-view");
+                emitAudit(206, totalLen, "HIT");
                 return new Response(sliceView, {
                   status: 206,
                   headers: hitHeaders,
                 });
               }
+              emitAudit(200, totalLen, "HIT");
               return new Response(ab, { status: 200, headers: hitHeaders });
             } catch {
               const retryHit = await edgeCache.match(cacheKey).catch(() => null);
               if (retryHit) {
                 hitHeaders.set("X-EIS-Range", "fallback-200");
+                emitAudit(retryHit.status, Number(hitHeaders.get("Content-Length") || "0"), "HIT");
                 return new Response(retryHit.body, { status: retryHit.status, headers: hitHeaders });
               }
             }
           }
         }
 
+        emitAudit(hit.status, Number(hitHeaders.get("Content-Length") || "0"), "HIT");
         return new Response(hit.body, { status: hit.status, headers: hitHeaders });
       }
     } catch {
@@ -489,5 +572,6 @@ export async function onRequest(context) {
     } catch {}
   }
 
+  emitAudit(response.status, clBytes, "MISS");
   return response;
 }
