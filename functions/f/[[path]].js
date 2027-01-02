@@ -569,6 +569,27 @@ export async function onRequest(context) {
 
   const clBytes = Number(outHeaders.get("Content-Length") || "0");
   const withinCacheCap = !clBytes || clBytes <= 25 * 1024 * 1024;
+  if (url.searchParams.get("cdebug") === "2") {
+    const dbg = [];
+    try {
+      let cacheable = response.clone();
+      if (response.status === 206) {
+        const h = new Headers(response.headers);
+        h.set("x-edge-orig-status", "206");
+        cacheable = new Response(cacheable.body, { status: 200, headers: h });
+      }
+      dbg.push("st=" + response.status);
+      dbg.push("key=" + (cacheKey ? "y" : "n"));
+      dbg.push("hdrs=" + Array.from(cacheable.headers.keys()).join(","));
+      await edgeCache.put(cacheKey, cacheable);
+      dbg.push("put=ok");
+      const m = await edgeCache.match(cacheKey);
+      dbg.push("match=" + (m ? m.status : "none"));
+    } catch (e) { dbg.push("ERR=" + (e && (e.message || e))); }
+    const h2 = new Headers(response.headers);
+    h2.set("X-Cdebug", dbg.join(" | "));
+    return new Response(response.body, { status: response.status, headers: h2 });
+  }
   if (
     canUseEdgeCache &&
     !fellBackToMain &&
