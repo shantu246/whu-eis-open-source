@@ -107,24 +107,7 @@ export function applyPatches() {
       context.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => {}));
     } catch {}
   }`,
-      replace: `  if (url.searchParams.get("cdebug") === "1") {
-    const dbg = [];
-    dbg.push("caches=" + typeof caches);
-    dbg.push("def=" + (typeof caches !== "undefined" && caches ? typeof caches.default : "NA"));
-    dbg.push("wu=" + typeof context.waitUntil);
-    dbg.push("res=" + response.status);
-    dbg.push("key=" + (cacheKey ? "y" : "n"));
-    try {
-      await edgeCache.put(cacheKey, response.clone());
-      dbg.push("put=ok");
-      const m = await edgeCache.match(cacheKey);
-      dbg.push("match=" + (m ? m.status : "none"));
-    } catch (e) { dbg.push("err=" + (e && e.message)); }
-    const h2 = new Headers(response.headers);
-    h2.set("X-Cdebug", dbg.join("; "));
-    return new Response(response.body, { status: response.status, headers: h2 });
-  }
-  if (
+      replace: `  if (
     canUseEdgeCache &&
     !fellBackToMain &&
     edgeCache &&
@@ -140,8 +123,11 @@ export function applyPatches() {
         const h = new Headers(response.headers);
         h.set("x-edge-orig-status", "206");
         cacheable = new Response(cacheable.body, { status: 200, headers: h });
+        // context.waitUntil is unreliable in Pages Functions (put never persists); await the slice store instead
+        await edgeCache.put(cacheKey, cacheable).catch(() => {});
+      } else {
+        context.waitUntil(edgeCache.put(cacheKey, cacheable).catch(() => {}));
       }
-      context.waitUntil(edgeCache.put(cacheKey, cacheable).catch(() => {}));
     } catch {}
   }`,
     },
