@@ -1549,7 +1549,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=82");
+    const r = await fetch("./data/contributors.json?v=83");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1855,7 +1855,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=82`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=83`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev && !CATALOG.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1876,7 +1876,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=82", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=83", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2407,7 +2407,34 @@ function renderCourse(course) {
   });
 
   renderCourseContent(course);
-  mountGiscus(course.id);
+  // [perf-patch] lazy-mount giscus when the reviews section approaches the viewport
+  (function lazyGiscus(term) {
+    window.__eisGiscusTerm = term;
+    if (window.__eisGiscusIO) { try { window.__eisGiscusIO.disconnect(); } catch (e) {} window.__eisGiscusIO = null; }
+    const sec = document.getElementById("course-reviews");
+    if (!sec || typeof IntersectionObserver === "undefined") { mountGiscus(term); return; }
+    let done = false;
+    const fire = () => {
+      if (done) return;
+      done = true;
+      try { io.disconnect(); } catch (e) {}
+      if (window.__eisGiscusIO === io) window.__eisGiscusIO = null;
+      if (window.__eisGiscusTerm !== term) return;
+      try {
+        const pc = document.createElement("link");
+        pc.rel = "preconnect"; pc.href = "https://giscus.app"; pc.crossOrigin = "anonymous";
+        document.head.appendChild(pc);
+      } catch (e) {}
+      mountGiscus(term);
+    };
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) { if (e.isIntersecting) { fire(); break; } }
+    }, { rootMargin: "600px 0px 0px 0px" });
+    window.__eisGiscusIO = io;
+    io.observe(sec);
+    const btn = document.getElementById("jumpReviewBtn");
+    if (btn) btn.addEventListener("click", fire, { once: true });
+  })(course.id);
 }
 
 function renderCourseContent(course) {
