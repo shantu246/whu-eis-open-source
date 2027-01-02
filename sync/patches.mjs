@@ -212,6 +212,23 @@ self.addEventListener("install", (event) => {
     console.log(`[patch] version bump: ?v=${baseVer} -> ?v=${ver}, SHELL_CACHE -> whu-eis-shell-v${ver}`);
   } catch (e) { console.warn('[patch] version bump skipped:', e.message); }
 
+  // P9: inline the stylesheet into index.html to remove the render-blocking CSS round trip
+  // (styles.css has no external url() refs; ~12.5KB brotli, so inlining costs almost nothing extra)
+  try {
+    let idx2 = rd('index.html').replace(/\r\n/g, '\n');
+    if (!idx2.includes('[perf-patch] styles.css inlined')) {
+      const css = rd('styles.css').replace(/\r\n/g, '\n').replace(/<\/style/gi, '<\\/style');
+      const linkRe = /\s*<link rel="stylesheet" href="\.\/styles\.css\?v=\d+" \/>/;
+      if (linkRe.test(idx2)) {
+        idx2 = idx2.replace(linkRe, '\n  <!-- [perf-patch] styles.css inlined to remove the render-blocking CSS round trip -->\n  <style id="eis-inline-styles">\n' + css + '\n  </style>');
+        wr('index.html', idx2);
+        console.log('[patch] applied: inline styles.css into index.html (' + css.length + ' chars)');
+      } else {
+        console.warn('[patch] SKIP inline styles.css: stylesheet link not found');
+      }
+    } else console.log('[patch] already applied: inline styles.css');
+  } catch (e) { console.warn('[patch] inline styles.css failed:', e.message); }
+
   // P6: make extra custom hosts (e.g. whueis.dotuli.com) first-class edge hosts so /f/ & /api/file stay same-origin
   const hosts = Array.isArray(cfg.edgeHosts) ? cfg.edgeHosts.filter(h => h && h !== 'whueis.phoenixlab.cv') : [];
   if (hosts.length) {
@@ -242,6 +259,44 @@ self.addEventListener("install", (event) => {
       }
     } catch (e) { console.warn('[patch] giscus patch failed:', e.message); }
   }
+
+  // P10: lazy-mount giscus only when the reviews section approaches the viewport, so opening a course
+  // no longer blocks on the giscus.app client script/iframe; tapping "jump to review" mounts immediately.
+  patchFile('app.js', [{
+    name: 'lazy-mount giscus on viewport approach',
+    marker: '[perf-patch] lazy-mount giscus',
+    find: `  renderCourseContent(course);\n  mountGiscus(course.id);\n}`,
+    replace: `  renderCourseContent(course);
+  // [perf-patch] lazy-mount giscus when the reviews section approaches the viewport
+  (function lazyGiscus(term) {
+    window.__eisGiscusTerm = term;
+    if (window.__eisGiscusIO) { try { window.__eisGiscusIO.disconnect(); } catch (e) {} window.__eisGiscusIO = null; }
+    const sec = document.getElementById("course-reviews");
+    if (!sec || typeof IntersectionObserver === "undefined") { mountGiscus(term); return; }
+    let done = false;
+    const fire = () => {
+      if (done) return;
+      done = true;
+      try { io.disconnect(); } catch (e) {}
+      if (window.__eisGiscusIO === io) window.__eisGiscusIO = null;
+      if (window.__eisGiscusTerm !== term) return;
+      try {
+        const pc = document.createElement("link");
+        pc.rel = "preconnect"; pc.href = "https://giscus.app"; pc.crossOrigin = "anonymous";
+        document.head.appendChild(pc);
+      } catch (e) {}
+      mountGiscus(term);
+    };
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) { if (e.isIntersecting) { fire(); break; } }
+    }, { rootMargin: "600px 0px 0px 0px" });
+    window.__eisGiscusIO = io;
+    io.observe(sec);
+    const btn = document.getElementById("jumpReviewBtn");
+    if (btn) btn.addEventListener("click", fire, { once: true });
+  })(course.id);
+}`,
+  }]);
 }
 
 // allow running directly: node sync/patches.mjs
