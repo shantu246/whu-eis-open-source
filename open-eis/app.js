@@ -10,9 +10,9 @@
 
 const GISCUS_CONFIG = {
   repo: "shantu246/whu-eis-open-source",
-  repoId: "R_kgDOWjlRvQ",
+  repoId: "R_kgDOWhZWhg",
   category: "General",
-  categoryId: "DIC_kwDOWjlRvc4DO_Nl",
+  categoryId: "DIC_kwDOWhZWhs4DOWWq",
 };
 
 const QQ_GROUP = "1075072637";
