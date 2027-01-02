@@ -4,7 +4,7 @@
   "branch": "main",
   "siteHost": "whueis.phoenixlab.cv",
   "pagesProject": "shantu-eis",
-  "patchRev": 3,
+  "patchRev": 4,
   "edgeHosts": [
     "whueis.dotuli.com",
     "whueis.phoenixlab.cv"
@@ -19,6 +19,8 @@
   "rebrand": {
     "wensikai439": "shantu246",
     "189324.xyz": "whueis.phoenixlab.cv",
-    "whu-eis-courseware": "shantu-eis"
+    "whu-eis-courseware": "shantu-eis",
+    "R_kgDOWhZWhg": "R_kgDOWjlRvQ",
+    "DIC_kwDOWhZWhs4DOWWq": "DIC_kwDOWjlRvc4DO_Nl"
   }
 }
