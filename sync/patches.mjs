@@ -224,6 +224,24 @@ self.addEventListener("install", (event) => {
       replace: findHosts + extra,
     }]);
   }
+
+  // P8: giscus comments share the upstream repo's Discussions (config.giscus), so comment threads are
+  // the same data as upstream instead of an empty fork-local discussion board.
+  const giscus = cfg.giscus;
+  if (giscus && giscus.repo && giscus.repoId) {
+    try {
+      const app = rd('app.js').replace(/\r\n/g, '\n');
+      const re = /const GISCUS_CONFIG = \{[\s\S]*?\n\};/;
+      const repl = `// [perf-patch] giscus -> ${giscus.repo} Discussions (shared with upstream)\nconst GISCUS_CONFIG = {\n  repo: "${giscus.repo}",\n  repoId: "${giscus.repoId}",\n  category: "${giscus.category || 'General'}",\n  categoryId: "${giscus.categoryId}",\n};`;
+      if (re.test(app)) {
+        const next = app.replace(re, () => repl);
+        if (next !== app) { wr('app.js', next); console.log('[patch] applied: giscus config -> ' + giscus.repo); }
+        else console.log('[patch] already applied: giscus config');
+      } else {
+        console.warn('[patch] SKIP giscus: GISCUS_CONFIG block not found in app.js');
+      }
+    } catch (e) { console.warn('[patch] giscus patch failed:', e.message); }
+  }
 }
 
 // allow running directly: node sync/patches.mjs
