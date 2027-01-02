@@ -4,7 +4,7 @@
   "branch": "main",
   "siteHost": "whueis.phoenixlab.cv",
   "pagesProject": "shantu-eis",
-  "patchRev": 4,
+  "patchRev": 5,
   "edgeHosts": [
     "whueis.dotuli.com",
     "whueis.phoenixlab.cv"
@@ -19,8 +19,12 @@
   "rebrand": {
     "wensikai439": "shantu246",
     "189324.xyz": "whueis.phoenixlab.cv",
-    "whu-eis-courseware": "shantu-eis",
-    "R_kgDOWhZWhg": "R_kgDOWjlRvQ",
-    "DIC_kwDOWhZWhs4DOWWq": "DIC_kwDOWjlRvc4DO_Nl"
+    "whu-eis-courseware": "shantu-eis"
+  },
+  "giscus": {
+    "repo": "wensikai439/whu-eis-open-source",
+    "repoId": "R_kgDOWhZWhg",
+    "category": "General",
+    "categoryId": "DIC_kwDOWhZWhs4DOWWq"
   }
 }
