@@ -26,11 +26,113 @@ function patchFile(rel, patches) {
 export function applyPatches() {
   let s0 = '';
   try { s0 = rd('app.js').replace(/\r\n/g, '\n'); } catch {}
+  let cfg = {};
+  try { cfg = JSON.parse(rd('sync/config.json')); } catch {}
+
+  // P7 (server functions): make extra Cloudflare custom hosts (e.g. whueis.dotuli.com) first-class in
+  // functions/f & functions/api/file too. Otherwise both functions treat them as Tencent EdgeOne China
+  // edge (eo-cn): Range headers get dropped (full 200 instead of 206) and upstream switches to cnb.cool.
+  const cfHosts = Array.isArray(cfg.edgeHosts) ? cfg.edgeHosts.filter(Boolean) : [];
+  if (cfHosts.length) {
+    const extraCf = cfHosts.map(h => `    reqHost === "${h}" ||\n    reqHost.endsWith(".${h}") ||`).join('\n');
+    const cfPatch = [{
+      name: 'isCloudflareHost includes extra custom hosts',
+      marker: '[perf-patch] extra Cloudflare custom hosts',
+      find: `    reqHost.endsWith(".pages.dev");`,
+      replace: `    reqHost.endsWith(".pages.dev") ||\n    // [perf-patch] extra Cloudflare custom hosts (sync/config.json edgeHosts)\n${extraCf}\n    false;`,
+    }];
+    patchFile('functions/f/[[path]].js', cfPatch);
+    patchFile('functions/api/file.js', cfPatch);
+  }
+
+  // P3 (server functions): Cloudflare POP edge cache for Range (206) slices in functions/f.
+  // Upstream v76+ only slices/caches Range on Tencent EdgeOne; on Cloudflare Pages range requests bypass
+  // the edge cache. We give each range its own cache key, store the 206 body as 200 + x-edge-orig-status
+  // and restore 206 on hit, so repeated PDF range bursts are served from the POP in <15ms.
+  patchFile('functions/f/[[path]].js', [
+    {
+      name: 'edge-cache range head',
+      marker: '[perf-patch] Allow Cloudflare POP to cache Range',
+      find: `  const canCheckEdgeCache =
+    isPinnedSha &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    (!rangeHeader || isChinaEdge) &&
+    !url.searchParams.has("probe");
+  const canUseEdgeCache =
+    isPinnedSha && request.method === "GET" && (!rangeHeader || isChinaEdge) && !url.searchParams.has("probe");
+  const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
+  const cacheKeyUrlStr = \`\${url.origin}/f/\${ref}/\${cleanEncodedPath}\${renderHtml ? "?render=1" : ""}\`;`,
+      replace: `  // [perf-patch] Allow Cloudflare POP to cache Range (206) slices too (stored as 200 + x-edge-orig-status)
+  const canCheckEdgeCache =
+    isPinnedSha &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    !url.searchParams.has("probe");
+  const canUseEdgeCache =
+    isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
+  const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
+  const cacheKeyUrlStr = \`\${url.origin}/f/\${ref}/\${cleanEncodedPath}\${renderHtml ? "?render=1" : ""}\${!isChinaEdge && rangeHeader && request.method === "GET" ? (renderHtml ? "&" : "?") + "range=" + encodeURIComponent(rangeHeader) : ""}\`;`,
+    },
+    {
+      name: 'edge-cache range hit unwrap',
+      marker: '[perf-patch] Unwrap cached 206 slice',
+      find: `      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        const hitHeaders = new Headers(hit.headers);
+        hitHeaders.set("X-EIS-Cache", "HIT");
+        hitHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");`,
+      replace: `      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        const hitHeaders = new Headers(hit.headers);
+        hitHeaders.set("X-EIS-Cache", "HIT");
+        hitHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
+        // [perf-patch] Unwrap cached 206 slice that Cache API stored as 200 + x-edge-orig-status
+        if (Number(hitHeaders.get("x-edge-orig-status") || "0") === 206) {
+          hitHeaders.delete("x-edge-orig-status");
+          return new Response(request.method === "HEAD" ? null : hit.body, { status: 206, headers: hitHeaders });
+        }`,
+    },
+    {
+      name: 'edge-cache range store',
+      marker: '[perf-patch] Cache API rejects 206',
+      find: `  if (
+    canUseEdgeCache &&
+    !fellBackToMain &&
+    edgeCache &&
+    cacheKey &&
+    response.status === 200 &&
+    withinCacheCap &&
+    typeof context.waitUntil === "function"
+  ) {
+    try {
+      context.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => {}));
+    } catch {}
+  }`,
+      replace: `  if (
+    canUseEdgeCache &&
+    !fellBackToMain &&
+    edgeCache &&
+    cacheKey &&
+    (response.status === 200 || (!isChinaEdge && response.status === 206)) &&
+    withinCacheCap &&
+    typeof context.waitUntil === "function"
+  ) {
+    try {
+      // [perf-patch] Cache API rejects 206; store slice body as 200 + x-edge-orig-status and restore on hit
+      let cacheable = response.clone();
+      if (response.status === 206) {
+        const h = new Headers(response.headers);
+        h.set("x-edge-orig-status", "206");
+        cacheable = new Response(cacheable.body, { status: 200, headers: h });
+      }
+      context.waitUntil(edgeCache.put(cacheKey, cacheable).catch(() => {}));
+    } catch {}
+  }`,
+    },
+  ]);
+
   if (s0.includes('[perf-patch]')) { console.log('[patch] already applied, skip'); return; }
   let baseVer = '58';
   try { baseVer = (rd('index.html').match(/app\.js\?v=(\d+)/) || [])[1] || baseVer; } catch {}
-  let cfg = {};
-  try { cfg = JSON.parse(rd('sync/config.json')); } catch {}
   const patchRev = Number(cfg.patchRev) || 1;
   const ver = String(Number(baseVer) + patchRev); // upstreamVersion + our patchRev: bumps whenever our patch set changes
   console.log(`[patch] upstream asset version v${baseVer} + patchRev ${patchRev} -> v${ver}`);
@@ -66,57 +168,6 @@ export function applyPatches() {
     find: oldStep4,
     replace: newStep4,
   }]);
-
-  // P3: edge-cache Range (206) slices in functions/f as well (wrap 206 as 200 for Cache API)
-  const oldCacheHead = `  // 1. Explicit Cloudflare POP Edge Cache (\`caches.default\`) for instant <15ms cache hits on full GETs!
-  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !rangeHeader && !url.searchParams.has("probe");
-  const edgeCache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : ""));
-  const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
-
-  if (canUseEdgeCache && edgeCache) {
-    try {
-      const hit = await edgeCache.match(cacheKey);
-      if (hit) return hit;
-    } catch {}
-  }`;
-  const newCacheHead = `  // [perf-patch] Cache BOTH full GETs and Range (206) slices at the POP (206 stored as 200 + x-edge-orig-status)
-  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
-  const edgeCache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKeyUrl = new URL(url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : "") + (rangeHeader ? (renderHtml ? "&" : "?") + "range=" + encodeURIComponent(rangeHeader) : ""));
-  const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
-
-  if (canUseEdgeCache && edgeCache) {
-    try {
-      const hit = await edgeCache.match(cacheKey);
-      if (hit) {
-        const hitHeaders = new Headers(hit.headers);
-        const origStatus = Number(hitHeaders.get("x-edge-orig-status") || hit.status);
-        hitHeaders.delete("x-edge-orig-status");
-        return new Response(hit.body, { status: origStatus, headers: hitHeaders });
-      }
-    } catch {}
-  }`;
-  const oldCacheStore = `  if (canUseEdgeCache && !fellBackToMain && edgeCache && response.status === 200) {
-    try {
-      context.waitUntil(edgeCache.put(cacheKey, response.clone()));
-    } catch {}
-  }`;
-  const newCacheStore = `  if (canUseEdgeCache && !fellBackToMain && edgeCache && (response.status === 200 || response.status === 206)) {
-    try {
-      let cacheable = response.clone();
-      if (response.status === 206) {
-        const h = new Headers(response.headers);
-        h.set("x-edge-orig-status", "206");
-        cacheable = new Response(response.clone().body, { status: 200, headers: h });
-      }
-      context.waitUntil(edgeCache.put(cacheKey, cacheable));
-    } catch {}
-  }`;
-  patchFile('functions/f/[[path]].js', [
-    { name: 'edge-cache range head', marker: '[perf-patch] Cache BOTH full GETs and Range', find: oldCacheHead, replace: newCacheHead },
-    { name: 'edge-cache range store', marker: 'cacheable = new Response(response.clone().body, { status: 200, headers: h })', find: oldCacheStore, replace: newCacheStore },
-  ]);
 
   // P4: Service Worker precaches the app shell on install (second visits nearly instant)
   const oldSwInstall = `self.addEventListener("install", () => {
