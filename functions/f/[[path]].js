@@ -235,7 +235,13 @@ export async function onRequest(context) {
     reqHost === "whueis.phoenixlab.cv" ||
     reqHost.endsWith(".whueis.phoenixlab.cv") ||
     reqHost === "shantu-eis.pages.dev" ||
-    reqHost.endsWith(".pages.dev");
+    reqHost.endsWith(".pages.dev") ||
+    // [perf-patch] extra Cloudflare custom hosts (sync/config.json edgeHosts)
+    reqHost === "whueis.dotuli.com" ||
+    reqHost.endsWith(".whueis.dotuli.com") ||
+    reqHost === "whueis.phoenixlab.cv" ||
+    reqHost.endsWith(".whueis.phoenixlab.cv") ||
+    false;
   const isChinaEdge = !isCloudflareHost || Boolean((request && request.eo) || (context && context.eo));
   const isCloudflare = !isChinaEdge;
   const isProbeReq = url.searchParams.get("probe") === "1";
@@ -253,15 +259,15 @@ export async function onRequest(context) {
 
   // 1. Edge POP Cache (Cloudflare `caches.default` OR Tencent EdgeOne Independent Cache via `eo.cacheKey`)
   // Supports GET + HEAD cache hits AND true HTTP 206 Partial Content byte-range slicing on EdgeOne POP HIT!
+  // [perf-patch] Allow Cloudflare POP to cache Range (206) slices too (stored as 200 + x-edge-orig-status)
   const canCheckEdgeCache =
     isPinnedSha &&
     (request.method === "GET" || request.method === "HEAD") &&
-    (!rangeHeader || isChinaEdge) &&
     !url.searchParams.has("probe");
   const canUseEdgeCache =
-    isPinnedSha && request.method === "GET" && (!rangeHeader || isChinaEdge) && !url.searchParams.has("probe");
+    isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
   const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
-  const cacheKeyUrlStr = `${url.origin}/f/${ref}/${cleanEncodedPath}${renderHtml ? "?render=1" : ""}`;
+  const cacheKeyUrlStr = `${url.origin}/f/${ref}/${cleanEncodedPath}${renderHtml ? "?render=1" : ""}${!isChinaEdge && rangeHeader && request.method === "GET" ? (renderHtml ? "&" : "?") + "range=" + encodeURIComponent(rangeHeader) : ""}`;
   let cacheKey = null;
 
   if (canCheckEdgeCache && edgeCache) {
@@ -277,6 +283,11 @@ export async function onRequest(context) {
         const hitHeaders = new Headers(hit.headers);
         hitHeaders.set("X-EIS-Cache", "HIT");
         hitHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
+        // [perf-patch] Unwrap cached 206 slice that Cache API stored as 200 + x-edge-orig-status
+        if (Number(hitHeaders.get("x-edge-orig-status") || "0") === 206) {
+          hitHeaders.delete("x-edge-orig-status");
+          return new Response(request.method === "HEAD" ? null : hit.body, { status: 206, headers: hitHeaders });
+        }
 
         if (request.method === "HEAD") {
           try { hit.body && hit.body.cancel && hit.body.cancel(); } catch {}
@@ -563,12 +574,19 @@ export async function onRequest(context) {
     !fellBackToMain &&
     edgeCache &&
     cacheKey &&
-    response.status === 200 &&
+    (response.status === 200 || (!isChinaEdge && response.status === 206)) &&
     withinCacheCap &&
     typeof context.waitUntil === "function"
   ) {
     try {
-      context.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => {}));
+      // [perf-patch] Cache API rejects 206; store slice body as 200 + x-edge-orig-status and restore on hit
+      let cacheable = response.clone();
+      if (response.status === 206) {
+        const h = new Headers(response.headers);
+        h.set("x-edge-orig-status", "206");
+        cacheable = new Response(cacheable.body, { status: 200, headers: h });
+      }
+      context.waitUntil(edgeCache.put(cacheKey, cacheable).catch(() => {}));
     } catch {}
   }
 

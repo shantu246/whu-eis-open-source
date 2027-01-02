@@ -171,7 +171,13 @@ export async function onRequest(context) {
     reqHost === "whueis.phoenixlab.cv" ||
     reqHost.endsWith(".whueis.phoenixlab.cv") ||
     reqHost === "shantu-eis.pages.dev" ||
-    reqHost.endsWith(".pages.dev");
+    reqHost.endsWith(".pages.dev") ||
+    // [perf-patch] extra Cloudflare custom hosts (sync/config.json edgeHosts)
+    reqHost === "whueis.dotuli.com" ||
+    reqHost.endsWith(".whueis.dotuli.com") ||
+    reqHost === "whueis.phoenixlab.cv" ||
+    reqHost.endsWith(".whueis.phoenixlab.cv") ||
+    false;
   const isChinaEdge = !isCloudflareHost || Boolean((request && request.eo) || (context && context.eo));
   const isCloudflare = !isChinaEdge;
   const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
